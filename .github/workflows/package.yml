@@ -1,0 +1,36 @@
+# Tests, then builds the installer and update package for one platform per job.
+# Used by CI (to prove packaging works), and by the release and nightly workflows (which publish the files).
+name: Package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, exe: Gatekeeper.exe }
+          - { os: ubuntu-latest, rid: linux-x64, exe: Gatekeeper }
+          - { os: macos-latest, rid: osx-arm64, exe: Gatekeeper }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+      - run: dotnet publish src/Gatekeeper -c Release -r ${{ matrix.rid }} --self-contained -p:Version=${{ inputs.version }} -o publish
+      # The vpk version must match the Velopack package in Gatekeeper.csproj
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - run: vpk pack --packId ZombieHDGaming.Gatekeeper --packTitle Gatekeeper --packVersion ${{ inputs.version }} --packDir publish --mainExe ${{ matrix.exe }} --runtime ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.rid }}
+          path: Releases/*
+          if-no-files-found: error
