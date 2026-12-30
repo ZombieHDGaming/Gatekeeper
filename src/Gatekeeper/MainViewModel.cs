@@ -19,9 +19,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _filter = "All";
     [ObservableProperty] Player? _selected;
     [ObservableProperty] bool _needsSetup, _showSettings, _newAdmin, _lockAfterChange;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TimeoutText))] int _timeoutMinutes = 15;
-    [ObservableProperty] List<string> _loginNames = [];
-    [ObservableProperty] string? _loginName;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TimeoutText))] int _timeoutSeconds = 60;
+    [ObservableProperty] string _setupName = "";
     [ObservableProperty] string _pin = "", _message = "";
     [ObservableProperty] string _payAmount = "", _payMethod = "Cash", _payNote = "", _owedInput = "", _note = "";
     [ObservableProperty] string _link = "", _token = "", _newName = "", _newPassword = "";
@@ -35,23 +34,20 @@ public partial class MainViewModel : ObservableObject
         // Idle check: anything the user does in the window calls Touch()
         DispatcherTimer.Run(() =>
         {
-            if (LoggedIn && DateTime.UtcNow - _lastActivity > TimeSpan.FromMinutes(State?.TimeoutMinutes ?? 15)) _ = Lock();
+            if (LoggedIn && DateTime.UtcNow - _lastActivity > TimeSpan.FromSeconds(State?.TimeoutSeconds ?? 60)) _ = Lock();
             return true;
-        }, TimeSpan.FromSeconds(10));
+        }, TimeSpan.FromSeconds(1));
     }
 
     public void Touch() => _lastActivity = DateTime.UtcNow;
     public string[] Keys { get; } = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "⌫"];
-    public string TimeoutText => $"Signs out after {TimeoutMinutes} minutes without activity.";
+    public string TimeoutText => $"Signs out after {TimeoutSeconds} seconds without activity.";
 
-    /// <summary>Back to the sign-in screen, with the last person still selected so only their PIN is needed.</summary>
+    /// <summary>Back to the sign-in screen.</summary>
     [RelayCommand] Task Lock() => Try(async () =>
     {
-        var last = User?.Name ?? LoginName;
         (User, State, ShowSettings, Token, Pin) = (null, null, false, "", "");
-        (LoginNames, TimeoutMinutes) = await _gate.LoginInfo();
-        NeedsSetup = LoginNames.Count == 0;
-        LoginName = NeedsSetup ? "" : LoginNames.Contains(last ?? "") ? last : LoginNames[0];
+        (NeedsSetup, TimeoutSeconds) = await _gate.LoginInfo();
     });
 
     [RelayCommand] void Key(string key) => Pin = key switch { "Clear" => "", "⌫" => Pin.Length > 0 ? Pin[..^1] : "", _ => Pin.Length < 8 ? Pin + key : Pin };
@@ -114,8 +110,9 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand] Task Login() => Try(async () =>
     {
-        User = await _gate.Login(LoginName ?? "", Pin, allowSetup: true) ?? throw new Exception("Wrong PIN");
-        Pin = "";
+        try { User = await _gate.Login(Pin, SetupName) ?? throw new Exception("Wrong PIN"); }
+        finally { Pin = ""; }
+        SetupName = "";
         Touch();
         if (IsAdmin) Token = (await _gate.Settings()).Token;
         await Refresh();
@@ -138,7 +135,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] Task SaveSettings() => Try(async () =>
     {
         await _gate.SaveSettings(Token, null);
-        await _gate.SaveSecurity(TimeoutMinutes, LockAfterChange);
+        await _gate.SaveSecurity(TimeoutSeconds, LockAfterChange);
         await _gate.Sync();
     });
 

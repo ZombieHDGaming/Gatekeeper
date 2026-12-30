@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Gatekeeper;
 
-public record State(string Name, string Slug, DateTimeOffset? LastSync, string Error, string Account, int TimeoutMinutes, bool LockAfterChange, List<Player> Players);
+public record State(string Name, string Slug, DateTimeOffset? LastSync, string Error, string Account, int TimeoutSeconds, bool LockAfterChange, List<Player> Players);
 
 /// <summary>Everything both UIs do. One operation at a time, each on its own DbContext.</summary>
 public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
@@ -33,7 +33,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
     public Task<State> State() => Run(async db =>
     {
         var c = await Cfg(db);
-        return new State(c.Name, c.Slug, c.LastSync, c.Error, c.Account, c.TimeoutMinutes, c.LockAfterChange, await db.Players.Include(p => p.Payments).OrderBy(p => p.Tag.ToLower()).ToListAsync());
+        return new State(c.Name, c.Slug, c.LastSync, c.Error, c.Account, c.TimeoutSeconds, c.LockAfterChange, await db.Players.Include(p => p.Payments).OrderBy(p => p.Tag.ToLower()).ToListAsync());
     });
 
     public Task Edit(long playerId, Action<Player> change) => Run(async db =>
@@ -81,24 +81,26 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
 
     readonly Dictionary<string, (int Count, DateTime Until)> _failures = [];
 
+    bool Matches(User u, string pin) => _hasher.VerifyHashedPassword(u, u.Hash, pin) != PasswordVerificationResult.Failed;
+
     /// <summary>
-    /// The user if the PIN matches. With setup allowed and no users yet, creates the first admin.
-    /// A PIN is short, so five wrong ones in a row lock that name for a minute.
+    /// The user whose PIN this is; PINs are unique, so the PIN alone identifies them. With no users yet and a
+    /// setup name, creates the first admin. A PIN is short, so five wrong ones in a row from one place
+    /// (the desktop window, or a browser's address) lock it out for a minute.
     /// </summary>
-    public Task<User?> Login(string name, string pin, bool allowSetup = false) => Run(async db =>
+    public Task<User?> Login(string pin, string? setupName = null, string from = "desktop") => Run(async db =>
     {
-        if (allowSetup && !await db.Users.AnyAsync()) return await Save(db, name, pin, true);
-        var tries = _failures.GetValueOrDefault(name);
+        var users = await db.Users.ToListAsync();
+        if (users.Count == 0) return setupName == null ? null : await Save(db, setupName, pin, true);
+        var tries = _failures.GetValueOrDefault(from);
         if (tries.Until > DateTime.UtcNow) throw new InvalidOperationException("Too many wrong PINs. Try again in a minute.");
-        var u = await db.Users.FirstOrDefaultAsync(x => x.Name == name);
-        if (u != null && _hasher.VerifyHashedPassword(u, u.Hash, pin) != PasswordVerificationResult.Failed) { _failures.Remove(name); return u; }
-        _failures[name] = tries.Count >= 4 ? (0, DateTime.UtcNow.AddMinutes(1)) : (tries.Count + 1, default);
+        if (users.FirstOrDefault(u => Matches(u, pin)) is { } user) { _failures.Remove(from); return user; }
+        _failures[from] = tries.Count >= 4 ? (0, DateTime.UtcNow.AddMinutes(1)) : (tries.Count + 1, default);
         return null;
     });
 
-    /// <summary>What the sign-in screen shows before anyone is signed in.</summary>
-    public Task<(List<string> Names, int TimeoutMinutes)> LoginInfo() => Run(async db =>
-        (await db.Users.OrderBy(u => u.Name).Select(u => u.Name).ToListAsync(), (await Cfg(db)).TimeoutMinutes));
+    /// <summary>What the sign-in screen needs before anyone is signed in.</summary>
+    public Task<(bool NeedsSetup, int TimeoutSeconds)> LoginInfo() => Run(async db => (!await db.Users.AnyAsync(), (await Cfg(db)).TimeoutSeconds));
 
     public Task<List<User>> Users() => Run(db => db.Users.OrderBy(u => u.Name).ToListAsync());
 
@@ -110,6 +112,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Enter a name");
         if (pin.Length is < 4 or > 8 || !pin.All(char.IsAsciiDigit)) throw new ArgumentException("A PIN is 4 to 8 digits");
         name = name.Trim();
+        if ((await db.Users.ToListAsync()).Any(x => x.Name != name && Matches(x, pin))) throw new ArgumentException("Choose a different PIN");
         var u = await db.Users.FirstOrDefaultAsync(x => x.Name == name) ?? db.Add(new User { Name = name }).Entity;
         (u.Hash, u.IsAdmin) = (_hasher.HashPassword(u, pin), isAdmin);
         return u;
@@ -133,10 +136,10 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
         return 0;
     });
 
-    public Task SaveSecurity(int timeoutMinutes, bool lockAfterChange) => Run(async db =>
+    public Task SaveSecurity(int timeoutSeconds, bool lockAfterChange) => Run(async db =>
     {
         var c = await Cfg(db);
-        (c.TimeoutMinutes, c.LockAfterChange) = (Math.Clamp(timeoutMinutes, 1, 720), lockAfterChange);
+        (c.TimeoutSeconds, c.LockAfterChange) = (Math.Clamp(timeoutSeconds, 5, 86400), lockAfterChange);
         return 0;
     });
 

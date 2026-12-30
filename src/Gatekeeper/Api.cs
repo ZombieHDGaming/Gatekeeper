@@ -10,10 +10,10 @@ namespace Gatekeeper;
 
 public static class Api
 {
-    record LoginReq(string Name, string Pin);
+    record LoginReq(string? Name, string Pin);
     record UserReq(string Name, string Pin, bool IsAdmin);
     record PayReq(decimal Amount, string Method, string? Note, bool CheckIn);
-    record SettingsReq(string? Token, string? Cookie, int TimeoutMinutes, bool LockAfterChange);
+    record SettingsReq(string? Token, string? Cookie, int TimeoutSeconds, bool LockAfterChange);
     record Val<T>(T Value);
 
     public static void Map(WebApplication app)
@@ -32,12 +32,12 @@ public static class Api
         static bool Local(HttpContext c) => c.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
         app.MapGet("/api/login", async (Gate g, HttpContext c) =>
         {
-            var (names, timeoutMinutes) = await g.LoginInfo();
-            return new { names, timeoutMinutes, setup = Local(c) && names.Count == 0 };
+            var (needsSetup, timeoutSeconds) = await g.LoginInfo();
+            return new { timeoutSeconds, setup = Local(c) && needsSetup };
         });
         app.MapPost("/api/login", async (LoginReq r, Gate g, HttpContext c) =>
         {
-            if (await g.Login(r.Name, r.Pin, allowSetup: Local(c)) is not { } u) return Results.Unauthorized();
+            if (await g.Login(r.Pin, Local(c) ? r.Name : null, c.Connection.RemoteIpAddress?.ToString() ?? "") is not { } u) return Results.Unauthorized();
             Claim[] claims = [new(ClaimTypes.Name, u.Name), new(ClaimTypes.Role, u.IsAdmin ? "admin" : "staff")];
             await c.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, "Cookies")));
             return Results.Ok();
@@ -74,7 +74,7 @@ public static class Api
         admin.MapPut("/settings", async (SettingsReq r, Gate g) =>
         {
             await g.SaveSettings(r.Token, r.Cookie);
-            await g.SaveSecurity(r.TimeoutMinutes, r.LockAfterChange);
+            await g.SaveSecurity(r.TimeoutSeconds, r.LockAfterChange);
         });
         admin.MapGet("/users", (Gate g) => g.Users());
         admin.MapPost("/users", (UserReq r, Gate g) => g.SaveUser(r.Name, r.Pin, r.IsAdmin));

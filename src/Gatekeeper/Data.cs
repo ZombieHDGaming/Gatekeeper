@@ -27,8 +27,8 @@ public class Config
     public string Slug { get; set; } = "";
     public DateTimeOffset? LastSync { get; set; }
     public string Error { get; set; } = "";
-    /// <summary>Minutes without activity before a UI returns to the sign-in screen.</summary>
-    public int TimeoutMinutes { get; set; } = 15;
+    /// <summary>Seconds without activity before a UI returns to the sign-in screen.</summary>
+    public int TimeoutSeconds { get; set; } = 60;
     /// <summary>Return to the sign-in screen after every change to a player.</summary>
     public bool LockAfterChange { get; set; }
 }

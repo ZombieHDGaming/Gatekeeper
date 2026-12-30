@@ -6,14 +6,9 @@
       <StackPanel IsVisible="{Binding NeedsSetup}" Spacing="12">
         <TextBlock Text="Set up the desk" FontSize="26" FontWeight="SemiBold" />
         <TextBlock Classes="muted" Text="Choose a name and a 4 to 8 digit PIN for the admin account." TextWrapping="Wrap" />
-        <TextBox PlaceholderText="Your name" Text="{Binding LoginName}" />
+        <TextBox PlaceholderText="Your name" Text="{Binding SetupName}" />
       </StackPanel>
-      <StackPanel IsVisible="{Binding !NeedsSetup}" Spacing="12">
-        <TextBlock Text="Who's at the desk?" FontSize="26" FontWeight="SemiBold" />
-        <ListBox Classes="seg" ItemsSource="{Binding LoginNames}" SelectedItem="{Binding LoginName}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="2" MaxHeight="160">
-          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-        </ListBox>
-      </StackPanel>
+      <TextBlock Text="Enter your PIN" FontSize="26" FontWeight="SemiBold" IsVisible="{Binding !NeedsSetup}" />
       <TextBox Classes="money" PlaceholderText="PIN" PasswordChar="•" Text="{Binding Pin}" MaxLength="8" FontSize="22" TextAlignment="Center" LetterSpacing="6" />
       <ItemsControl ItemsSource="{Binding Keys}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -103,8 +98,8 @@
                 <TextBlock Classes="label" Text="SIGN-IN" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Text="Sign out after" VerticalAlignment="Center" />
-                  <TextBox Classes="money" Text="{Binding TimeoutMinutes}" Width="64" TextAlignment="Right" />
-                  <TextBlock Text="minutes without activity" VerticalAlignment="Center" />
+                  <TextBox Classes="money" Text="{Binding TimeoutSeconds}" Width="64" TextAlignment="Right" />
+                  <TextBlock Text="seconds without activity" VerticalAlignment="Center" />
                 </StackPanel>
                 <CheckBox Content="Ask for the PIN again after every change" IsChecked="{Binding LockAfterChange}" />
                 <Button Content="Save" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" />
