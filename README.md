@@ -26,7 +26,7 @@ device for a minute. Then, under **Settings**:
 
    Optionally also save a **developer API token** (Start.GG > Developer Settings); names, events and check-in then
    come from the public API. With neither, players, events and entry fees still import, but amounts owed don't.
-2. Paste a tournament link, slug or short link (`start.gg/xyz`) and **Import**. One tournament is tracked at a time;
+2. Paste a tournament link, slug or short link (`Start.GG/xyz`) and **Import**. One tournament is tracked at a time;
    importing another first copies the database to `gatekeeper.<slug>-<timestamp>.db`.
 
 Admins can also add staff accounts there, set how long a UI may sit idle before it returns to the sign-in screen

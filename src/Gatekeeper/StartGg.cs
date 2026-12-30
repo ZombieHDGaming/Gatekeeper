@@ -33,7 +33,7 @@ public class StartGg(HttpClient http)
     record Event(long Id, string? Name, decimal? EntryFee);
     record Info(string Id, bool? Paid); // Id is "<participantId>_<eventId>"
 
-    /// <summary>Accepts a tournament URL, a bare slug, or a short link (start.gg/xyz), which only the site's redirect can resolve.</summary>
+    /// <summary>Accepts a tournament URL, a bare slug, or a short link (Start.GG/xyz), which only the site's redirect can resolve.</summary>
     public async Task<string> ResolveSlug(string link)
     {
         var m = SlugRx.Match(link);
