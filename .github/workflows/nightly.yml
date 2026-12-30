@@ -1,0 +1,44 @@
+# Every night, if main changed in the last day, rebuilds the app and replaces the "nightly" pre-release.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        # No version means nothing to build; a manual run always builds
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -n "$(git log -1 --since='24 hours ago' --format=%h)" ]; then
+            echo "version=0.0.0-nightly.$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+  package:
+    needs: check
+    if: needs.check.outputs.version != ''
+    uses: ./.github/workflows/package.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
+  release:
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - run: |
+          gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create nightly Gatekeeper-*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Nightly ${{ needs.check.outputs.version }}" --notes "Automated build of main at $GITHUB_SHA. Not a tested release."

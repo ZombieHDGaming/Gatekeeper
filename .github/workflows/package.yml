@@ -1,0 +1,30 @@
+# Tests, then builds a self-contained zip per platform. Used by the release and nightly workflows.
+name: Package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+      - name: Publish
+        run: |
+          for rid in win-x64 linux-x64 osx-arm64; do
+            dotnet publish src/Gatekeeper -c Release -r $rid --self-contained -p:Version=${{ inputs.version }} -p:DebugType=none -o out/Gatekeeper
+            (cd out && zip -qr ../Gatekeeper-${{ inputs.version }}-$rid.zip Gatekeeper && rm -r Gatekeeper)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: Gatekeeper-*.zip
+          if-no-files-found: error

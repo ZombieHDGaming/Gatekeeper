@@ -51,6 +51,15 @@ Nothing is written back to Start.GG.
 opened as a **Report** (totals, payments by method and by who took them) or exported as a CSV of players and payments;
 tick several to report on or export them together. Archived tournaments are read-only; only admins can remove one.
 
+## Builds
+
+- **CI** builds and tests on Windows, macOS and Linux for every pull request and push to `main`.
+- **Release**: push a tag like `v1.0.0` to publish a GitHub release with a self-contained zip for Windows (x64),
+  Linux (x64) and macOS (Apple silicon). Unzip and run `Gatekeeper`; no .NET install is needed.
+- **Nightly** replaces the `nightly` pre-release each night that `main` has changed. It can also be run by hand.
+
+The builds are not code-signed, so Windows and macOS warn before the first run.
+
 ## Notes
 
 - Data is in the user's local app data folder under `Gatekeeper/` (`GATEKEEPER_DATA` overrides it);
