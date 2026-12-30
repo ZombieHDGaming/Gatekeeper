@@ -16,14 +16,14 @@ dotnet test
 
 The first launch asks for an admin name and password. Then, under **Settings**:
 
-1. Paste credentials and **Save**:
-   - **Developer API token** (start.gg > Developer Settings): names, events and check-in from the public API.
-   - **Admin Cookie header**: balances and per-event paid flags only exist on start.gg's internal site API and are
-     admin-only. While logged in to start.gg as a tournament admin, open the browser dev tools, pick any request to
-     `www.start.gg` on the Network tab and copy the value of its `Cookie` request header. It expires; the status line
-     says when balances stop coming through.
+1. Press **Sign in to start.gg** and log in as a tournament admin in the window that opens. Balances and per-event
+   paid flags only exist on start.gg's internal site API and are admin-only; Gatekeeper reads the session from that
+   window once start.gg confirms it is signed in, then closes it. When the session expires the status line says
+   balances have stopped coming through: sign in again. The window uses the system web view (WebView2 on Windows,
+   WKWebView on macOS, WebKitGTK 4.1 on Linux).
 
-   Either can be left empty. With neither, players, events and entry fees still import, but amounts owed don't.
+   Optionally also save a **developer API token** (start.gg > Developer Settings); names, events and check-in then
+   come from the public API. With neither, players, events and entry fees still import, but amounts owed don't.
 2. Paste a tournament link, slug or short link (`start.gg/xyz`) and **Import**. One tournament is tracked at a time;
    importing another first copies the database to `gatekeeper.<slug>-<timestamp>.db`.
 
@@ -45,6 +45,6 @@ Nothing is written back to start.gg.
 ## Notes
 
 - Data is in the user's local app data folder under `Gatekeeper/` (`GATEKEEPER_DATA` overrides it);
-  `GATEKEEPER_URL` overrides the listen address. The start.gg token and cookie are stored there unencrypted.
+  `GATEKEEPER_URL` overrides the listen address. The start.gg token and session are stored there unencrypted.
 - The web UI is plain HTTP, meant for a trusted local network.
 - The database is created on first run without migrations: after changing `Data.cs`, delete it or add migrations.

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Gatekeeper;
 
-public record State(string Name, string Slug, DateTimeOffset? LastSync, string Error, List<Player> Players);
+public record State(string Name, string Slug, DateTimeOffset? LastSync, string Error, string Account, List<Player> Players);
 
 /// <summary>Everything both UIs do. One operation at a time, each on its own DbContext.</summary>
 public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
@@ -33,7 +33,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
     public Task<State> State() => Run(async db =>
     {
         var c = await Cfg(db);
-        return new State(c.Name, c.Slug, c.LastSync, c.Error, await db.Players.Include(p => p.Payments).OrderBy(p => p.Tag.ToLower()).ToListAsync());
+        return new State(c.Name, c.Slug, c.LastSync, c.Error, c.Account, await db.Players.Include(p => p.Payments).OrderBy(p => p.Tag.ToLower()).ToListAsync());
     });
 
     public Task Edit(long playerId, Action<Player> change) => Run(async db =>
@@ -112,13 +112,21 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
 
     public Task<Config> Settings() => Run(Cfg);
 
-    /// <summary>null leaves a value unchanged.</summary>
-    public Task SaveSettings(string? token, string? cookie) => Run(async db =>
+    /// <summary>null leaves a value unchanged. A cookie set here replaces a start.gg sign-in.</summary>
+    public Task SaveSettings(string? token, string? cookie, string account = "") => Run(async db =>
     {
         var c = await Cfg(db);
-        (c.Token, c.Cookie) = (token?.Trim() ?? c.Token, cookie?.Trim() ?? c.Cookie);
+        (c.Token, c.Cookie, c.Account) = (token?.Trim() ?? c.Token, cookie?.Trim() ?? c.Cookie, cookie == null ? c.Account : account);
         return 0;
     });
+
+    /// <summary>Stores the cookie if start.gg says it's a signed-in session, and returns the account's name.</summary>
+    public async Task<string?> SignIn(string cookie)
+    {
+        if (await gg.WhoAmI(cookie) is not { } account) return null;
+        await SaveSettings(null, cookie, account);
+        return account;
+    }
 }
 
 public class SyncWorker(Gate gate) : BackgroundService

@@ -20,6 +20,8 @@ public class Config
     public int Id { get; set; }
     public string Token { get; set; } = "";
     public string Cookie { get; set; } = "";
+    /// <summary>Who the cookie is signed in as; empty when it was pasted by hand or there is none.</summary>
+    public string Account { get; set; } = "";
     public long? TournamentId { get; set; }
     public string Name { get; set; } = "";
     public string Slug { get; set; } = "";

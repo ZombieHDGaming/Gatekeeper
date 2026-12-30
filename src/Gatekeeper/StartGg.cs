@@ -22,7 +22,9 @@ public class StartGg(HttpClient http)
 
     record Resp(Data? Data, List<Err>? Errors, string? Message);
     record Err(string Message);
-    record Data(Tournament? Tournament);
+    record Data(Tournament? Tournament, Me? CurrentUser);
+    record Me(string? Name, Tagged? Player);
+    record Tagged(string? GamerTag);
     record Tournament(long Id, string Name, string Slug, Participants? Participants);
     record Participants(PageInfo PageInfo, List<Node>? Nodes);
     record PageInfo(int TotalPages);
@@ -74,18 +76,28 @@ public class StartGg(HttpClient http)
         Tournament? all = null;
         for (var page = 1; all == null || page <= all.Participants!.PageInfo.TotalPages; page++)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { query, variables = new { slug, page } }) };
-            req.Headers.TryAddWithoutValidation("client-version", "20");
-            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Gatekeeper");
-            if (auth != "") req.Headers.TryAddWithoutValidation(header, auth);
-            using var res = await http.SendAsync(req);
-            Resp? r = null;
-            try { r = JsonSerializer.Deserialize<Resp>(await res.Content.ReadAsStringAsync(), Json); } catch (JsonException) { }
-            var t = r?.Data?.Tournament ?? throw new Exception(r?.Errors?.FirstOrDefault()?.Message ?? r?.Message
-                ?? (res.IsSuccessStatusCode ? "Tournament not found on start.gg" : $"start.gg returned HTTP {(int)res.StatusCode}"));
+            var t = (await Post(url, new { query, variables = new { slug, page } }, header, auth)).Tournament
+                ?? throw new Exception("Tournament not found on start.gg");
             t = t with { Participants = new(t.Participants?.PageInfo ?? new(0), t.Participants?.Nodes ?? []) };
             if (all == null) all = t; else all.Participants!.Nodes!.AddRange(t.Participants!.Nodes!);
         }
         return all;
+    }
+
+    /// <summary>The account a site session cookie is signed in to, or null if it isn't signed in.</summary>
+    public async Task<string?> WhoAmI(string cookie) =>
+        (await Post(Internal, new { query = "{currentUser{name player{gamerTag}}}" }, "Cookie", cookie)).CurrentUser is { } me
+            ? me.Player?.GamerTag ?? me.Name ?? "start.gg user" : null;
+
+    async Task<Data> Post(string url, object body, string header, string auth)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        req.Headers.TryAddWithoutValidation("client-version", "20");
+        req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Gatekeeper");
+        if (auth != "") req.Headers.TryAddWithoutValidation(header, auth);
+        using var res = await http.SendAsync(req);
+        Resp? r = null;
+        try { r = JsonSerializer.Deserialize<Resp>(await res.Content.ReadAsStringAsync(), Json); } catch (JsonException) { }
+        return r?.Data ?? throw new Exception(r?.Errors?.FirstOrDefault()?.Message ?? r?.Message ?? $"start.gg returned HTTP {(int)res.StatusCode}");
     }
 }

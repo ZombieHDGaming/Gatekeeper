@@ -1,4 +1,5 @@
 using System.Net;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,17 +10,17 @@ public partial class MainViewModel : ObservableObject
 {
     readonly Gate _gate;
     long? _selectedId;   // survives the list being replaced on refresh
-    bool _confirmReplace;
+    bool _confirmReplace, _signedOut;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LoggedIn), nameof(IsAdmin))] User? _user;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players), nameof(Status), nameof(Summary))] State? _state;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players), nameof(Status), nameof(Summary), nameof(SignedIn), nameof(Account))] State? _state;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _search = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] bool _owingOnly;
     [ObservableProperty] Player? _selected;
     [ObservableProperty] bool _needsSetup, _showSettings, _newAdmin;
     [ObservableProperty] string _loginName = "", _loginPassword = "", _message = "";
     [ObservableProperty] string _payAmount = "", _payMethod = "Cash", _payNote = "", _owedInput = "", _note = "";
-    [ObservableProperty] string _link = "", _token = "", _cookie = "", _newName = "", _newPassword = "";
+    [ObservableProperty] string _link = "", _token = "", _newName = "", _newPassword = "";
     [ObservableProperty] List<User> _users = [];
 
     public MainViewModel(Gate gate)
@@ -31,6 +32,8 @@ public partial class MainViewModel : ObservableObject
 
     public bool LoggedIn => User != null;
     public bool IsAdmin => User?.IsAdmin == true;
+    public bool SignedIn => State is { Account: not "" };
+    public string Account => SignedIn ? $"start.gg: signed in as {State!.Account}" : "start.gg: not signed in, so amounts owed aren't syncing";
     public string[] Methods { get; } = ["Cash", "Card", "Venmo", "PayPal", "Zelle", "Other"];
     public string WebUrl { get; } = $"Browser UI for other devices on this network: http://{Dns.GetHostName()}:5080";
 
@@ -74,11 +77,11 @@ public partial class MainViewModel : ObservableObject
     {
         User = await _gate.Login(LoginName, LoginPassword, allowSetup: true) ?? throw new Exception("Wrong name or password");
         (LoginPassword, NeedsSetup) = ("", false);
-        if (IsAdmin && await _gate.Settings() is var c) (Token, Cookie) = (c.Token, c.Cookie);
+        if (IsAdmin) Token = (await _gate.Settings()).Token;
         await Refresh();
     });
 
-    [RelayCommand] void Logout() => (User, State, ShowSettings, Token, Cookie) = (null, null, false, "", "");
+    [RelayCommand] void Logout() => (User, State, ShowSettings, Token) = (null, null, false, "");
 
     [RelayCommand] Task Sync() => Try(() => _gate.Sync());
 
@@ -95,8 +98,44 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand] Task SaveSettings() => Try(async () =>
     {
-        await _gate.SaveSettings(Token, Cookie);
+        await _gate.SaveSettings(Token, null);
         await _gate.Sync();
+    });
+
+    /// <summary>
+    /// Opens start.gg's own login page in a native web view and watches its cookies; once start.gg confirms
+    /// they are a signed-in session they are stored and the window closes.
+    /// </summary>
+    [RelayCommand] void SignIn()
+    {
+        var dialog = new NativeWebDialog { Title = "Sign in to start.gg", Source = new Uri("https://www.start.gg/login") };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        string last = ""; bool busy = false, clear = _signedOut;
+        timer.Tick += async (_, _) =>
+        {
+            if (busy || dialog.TryGetCookieManager() is not { } jar) return;
+            busy = true;
+            await Try(async () =>
+            {
+                var cookies = (await jar.GetCookiesAsync()).Where(c => c.Domain.EndsWith("start.gg")).ToList();
+                if (clear) { cookies.ForEach(jar.DeleteCookie); clear = _signedOut = false; dialog.Refresh(); return; }
+                var header = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
+                if (header == last || await _gate.SignIn(last = header) == null) return;
+                dialog.Close();
+                await _gate.Sync();
+            });
+            busy = false;
+        };
+        dialog.Closing += (_, _) => timer.Stop();
+        timer.Start();
+        dialog.Show();
+    }
+
+    /// <summary>Forgets the session; the next sign-in also clears it from the web view so another account can be used.</summary>
+    [RelayCommand] Task SignOut() => Try(async () =>
+    {
+        _signedOut = true;
+        await _gate.SaveSettings(null, "");
     });
 
     [RelayCommand] Task AddUser() => Try(async () =>

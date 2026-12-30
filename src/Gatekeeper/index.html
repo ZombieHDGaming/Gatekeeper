@@ -61,7 +61,7 @@
     <div class="row"><input id="link" class="grow" placeholder="start.gg tournament link or short link"><button id="import">Import</button></div>
     <div class="row">
       <input id="token" class="grow" type="password" placeholder="start.gg developer API token">
-      <input id="cookie" class="grow" type="password" placeholder="start.gg admin Cookie header">
+      <input id="cookie" class="grow" type="password" placeholder="Sign in to start.gg from the desktop app, or paste an admin Cookie header">
       <button id="saveSettings">Save</button>
     </div>
     <div class="row">
@@ -139,7 +139,7 @@ async function load() {
 async function loadAdmin() {
   const [s, users] = await Promise.all([api('GET', 'settings'), api('GET', 'users')]);
   $('token').placeholder = 'start.gg developer API token' + (s.hasToken ? ' (set)' : '');
-  $('cookie').placeholder = 'start.gg admin Cookie header' + (s.hasCookie ? ' (set)' : '');
+  $('cookie').placeholder = (s.hasCookie ? 'start.gg session is set' : 'Sign in to start.gg from the desktop app, or paste an admin Cookie header');
   $('users').replaceChildren(...users.map(u => el('button', { title: 'Delete user', onclick: act(() => confirm(`Delete ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, '✕ ' + u.name)));
 }
 

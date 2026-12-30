@@ -35,11 +35,13 @@
           </DockPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveSettingsCommand}" Margin="6,0,0,0" />
-            <UniformGrid Rows="1">
-              <TextBox PlaceholderText="start.gg developer API token" PasswordChar="•" Text="{Binding Token}" Margin="0,0,6,0" />
-              <TextBox PlaceholderText="start.gg admin Cookie header (from browser dev tools)" PasswordChar="•" Text="{Binding Cookie}" />
-            </UniformGrid>
+            <TextBox PlaceholderText="start.gg developer API token (optional)" PasswordChar="•" Text="{Binding Token}" />
           </DockPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Content="Sign in to start.gg" Command="{Binding SignInCommand}" IsVisible="{Binding !SignedIn}" />
+            <Button Content="Sign out of start.gg" Command="{Binding SignOutCommand}" IsVisible="{Binding SignedIn}" />
+            <TextBlock Text="{Binding Account}" VerticalAlignment="Center" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBox PlaceholderText="New user name" Text="{Binding NewName}" Width="160" />
             <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding NewPassword}" Width="160" />
