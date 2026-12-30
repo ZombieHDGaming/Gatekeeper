@@ -1,14 +1,32 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:g="using:Gatekeeper"
         x:Class="Gatekeeper.MainWindow" x:DataType="g:MainViewModel" Title="Gatekeeper" Width="1280" Height="800">
   <Panel>
-    <StackPanel IsVisible="{Binding !LoggedIn}" Width="300" VerticalAlignment="Center" Spacing="10">
-      <TextBlock Classes="label" Text="GATEKEEPER" FontSize="13" Foreground="{StaticResource Ink}" />
-      <TextBlock Text="Sign in" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6" />
-      <TextBlock Classes="muted" IsVisible="{Binding NeedsSetup}" Text="First run: choose a name and password for the admin account." TextWrapping="Wrap" />
-      <TextBox PlaceholderText="Name" Text="{Binding LoginName}" />
-      <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding LoginPassword}" />
+    <StackPanel IsVisible="{Binding !LoggedIn}" Width="300" VerticalAlignment="Center" Spacing="12">
+      <TextBlock Classes="label" Text="GATEKEEPER" FontSize="12" Foreground="{StaticResource Ink}" />
+      <StackPanel IsVisible="{Binding NeedsSetup}" Spacing="12">
+        <TextBlock Text="Set up the desk" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock Classes="muted" Text="Choose a name and a 4 to 8 digit PIN for the admin account." TextWrapping="Wrap" />
+        <TextBox PlaceholderText="Your name" Text="{Binding LoginName}" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding !NeedsSetup}" Spacing="12">
+        <TextBlock Text="Who's at the desk?" FontSize="26" FontWeight="SemiBold" />
+        <ListBox Classes="seg" ItemsSource="{Binding LoginNames}" SelectedItem="{Binding LoginName}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="2" MaxHeight="160">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
+      </StackPanel>
+      <TextBox Classes="money" PlaceholderText="PIN" PasswordChar="•" Text="{Binding Pin}" MaxLength="8" FontSize="22" TextAlignment="Center" LetterSpacing="6" />
+      <ItemsControl ItemsSource="{Binding Keys}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Button Classes="money" Content="{Binding}" CommandParameter="{Binding}" Focusable="False" HorizontalAlignment="Stretch" Margin="2" Padding="0,12" FontSize="16"
+                    Command="{Binding $parent[Window].((g:MainViewModel)DataContext).KeyCommand}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <Button Classes="primary" Content="Continue" Command="{Binding LoginCommand}" IsDefault="True" HorizontalAlignment="Stretch" />
-      <TextBlock Classes="owes" Text="{Binding Message}" TextWrapping="Wrap" />
+      <TextBlock Classes="owes" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="muted" Text="{Binding TimeoutText}" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
 
     <DockPanel IsVisible="{Binding LoggedIn}">
@@ -17,7 +35,7 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
             <Button Content="Sync" Command="{Binding SyncCommand}" />
             <ToggleButton Content="Settings" IsChecked="{Binding ShowSettings}" IsVisible="{Binding IsAdmin}" />
-            <Button Content="{Binding User.Name, StringFormat='Log out {0}'}" Command="{Binding LogoutCommand}" />
+            <Button Content="{Binding User.Name, StringFormat='Lock ({0})'}" Command="{Binding LockCommand}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="16">
             <TextBlock Classes="label" Text="GATEKEEPER" FontSize="12" Foreground="{StaticResource Ink}" VerticalAlignment="Center" />
@@ -75,9 +93,21 @@
                   <CheckBox DockPanel.Dock="Right" Content="Admin" IsChecked="{Binding NewAdmin}" Margin="12,0,0,0" />
                   <UniformGrid Rows="1">
                     <TextBox PlaceholderText="Name" Text="{Binding NewName}" Margin="0,0,8,0" />
-                    <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding NewPassword}" />
+                    <TextBox PlaceholderText="PIN (4 to 8 digits)" PasswordChar="•" Text="{Binding NewPassword}" MaxLength="8" />
                   </UniformGrid>
                 </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="section">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="label" Text="SIGN-IN" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="Sign out after" VerticalAlignment="Center" />
+                  <TextBox Classes="money" Text="{Binding TimeoutMinutes}" Width="64" TextAlignment="Right" />
+                  <TextBlock Text="minutes without activity" VerticalAlignment="Center" />
+                </StackPanel>
+                <CheckBox Content="Ask for the PIN again after every change" IsChecked="{Binding LockAfterChange}" />
+                <Button Content="Save" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" />
               </StackPanel>
             </Border>
             <Border Classes="section">
@@ -96,7 +126,7 @@
               <StackPanel Margin="24" Spacing="8">
                 <TextBlock Text="{Binding Selected.Display}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Classes="muted" Text="{Binding Selected.Name}" />
-                <TextBlock Classes="label" Text="BALANCE" Margin="0,16,0,0" />
+                <TextBlock Classes="label" Text="{Binding Selected.BalanceLabel}" Margin="0,16,0,0" />
                 <TextBlock Classes="money" Classes.owes="{Binding Selected.Owes}" Classes.paid="{Binding Selected.PaidUp}"
                            Text="{Binding Selected.OwedText}" FontSize="40" FontWeight="SemiBold" />
                 <ItemsControl ItemsSource="{Binding Selected.Events}">

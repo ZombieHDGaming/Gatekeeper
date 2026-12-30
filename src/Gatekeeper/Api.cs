@@ -4,15 +4,16 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gatekeeper;
 
 public static class Api
 {
-    record LoginReq(string Name, string Password);
-    record UserReq(string Name, string Password, bool IsAdmin);
+    record LoginReq(string Name, string Pin);
+    record UserReq(string Name, string Pin, bool IsAdmin);
     record PayReq(decimal Amount, string Method, string? Note, bool CheckIn);
-    record SettingsReq(string? Token, string? Cookie);
+    record SettingsReq(string? Token, string? Cookie, int TimeoutMinutes, bool LockAfterChange);
     record Val<T>(T Value);
 
     public static void Map(WebApplication app)
@@ -27,11 +28,16 @@ public static class Api
         app.UseAuthorization();
 
         app.MapGet("/", () => Results.Stream(typeof(Api).Assembly.GetManifestResourceStream("index.html")!, "text/html"));
+        // The first admin can only be created from this machine (or in the desktop window)
+        static bool Local(HttpContext c) => c.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
+        app.MapGet("/api/login", async (Gate g, HttpContext c) =>
+        {
+            var (names, timeoutMinutes) = await g.LoginInfo();
+            return new { names, timeoutMinutes, setup = Local(c) && names.Count == 0 };
+        });
         app.MapPost("/api/login", async (LoginReq r, Gate g, HttpContext c) =>
         {
-            // The first admin can only be created from this machine (or in the desktop window)
-            var local = c.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
-            if (await g.Login(r.Name, r.Password, allowSetup: local) is not { } u) return Results.Unauthorized();
+            if (await g.Login(r.Name, r.Pin, allowSetup: Local(c)) is not { } u) return Results.Unauthorized();
             Claim[] claims = [new(ClaimTypes.Name, u.Name), new(ClaimTypes.Role, u.IsAdmin ? "admin" : "staff")];
             await c.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, "Cookies")));
             return Results.Ok();
@@ -39,6 +45,15 @@ public static class Api
         app.MapPost("/api/logout", (HttpContext c) => c.SignOutAsync());
 
         var api = app.MapGroup("/api").RequireAuthorization();
+        // With "PIN after every change" on, a change to a player ends the session that made it
+        api.AddEndpointFilter(async (ctx, next) =>
+        {
+            var result = await next(ctx);
+            var http = ctx.HttpContext;
+            if (http.Request.Path.StartsWithSegments("/api/players") && (await http.RequestServices.GetRequiredService<Gate>().Settings()).LockAfterChange)
+                await http.SignOutAsync();
+            return result;
+        });
         api.MapGet("/state", async (Gate g, ClaimsPrincipal u) => new { user = u.Identity!.Name, isAdmin = u.IsInRole("admin"), state = await g.State() });
         api.MapPost("/sync", (Gate g) => g.Sync());
         api.MapPost("/players/{id}/pay", (long id, PayReq r, Gate g, ClaimsPrincipal u) => g.Edit(id, p =>
@@ -56,9 +71,13 @@ public static class Api
         admin.MapPost("/import", (Val<string> v, Gate g) => g.Sync(v.Value));
         admin.MapDelete("/players/{id}/payments/{payment}", (long id, int payment, Gate g) => g.Edit(id, p => p.Void(payment)));
         admin.MapGet("/settings", async (Gate g) => { var c = await g.Settings(); return new { hasToken = c.Token != "", hasCookie = c.Cookie != "" }; });
-        admin.MapPut("/settings", (SettingsReq r, Gate g) => g.SaveSettings(r.Token, r.Cookie));
+        admin.MapPut("/settings", async (SettingsReq r, Gate g) =>
+        {
+            await g.SaveSettings(r.Token, r.Cookie);
+            await g.SaveSecurity(r.TimeoutMinutes, r.LockAfterChange);
+        });
         admin.MapGet("/users", (Gate g) => g.Users());
-        admin.MapPost("/users", (UserReq r, Gate g) => g.SaveUser(r.Name, r.Password, r.IsAdmin));
+        admin.MapPost("/users", (UserReq r, Gate g) => g.SaveUser(r.Name, r.Pin, r.IsAdmin));
         admin.MapDelete("/users/{id}", (int id, Gate g) => g.DeleteUser(id));
     }
 }

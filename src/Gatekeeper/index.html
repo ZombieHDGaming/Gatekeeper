@@ -37,7 +37,9 @@
   .seg button { border: 0; color: var(--muted); border-radius: 5px; }
   .seg button.on { background: #1D2026; color: var(--ink); }
 
-  #login { max-width: 300px; margin: 22vh auto 0; padding: 0 16px; }
+  #login { max-width: 332px; margin: 12vh auto 0; padding: 0 16px; gap: 12px; }
+  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #keys button { padding: 12px 0; font: 16px var(--mono); }
   #app { min-height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); }
   #warn { padding: 8px 24px 0; }
@@ -73,11 +75,16 @@
 <body>
 <form id="login" class="col" hidden>
   <span class="label" style="color: var(--ink)">Gatekeeper</span>
-  <h1 style="margin: 0 0 6px">Sign in</h1>
-  <input id="lName" placeholder="Name" aria-label="Name" autocomplete="username">
-  <input id="lPass" placeholder="Password" aria-label="Password" type="password" autocomplete="current-password">
+  <h1 id="lTitle" style="margin: 0"></h1>
+  <span id="lSetup" class="muted">Choose a name and a 4 to 8 digit PIN for the admin account.</span>
+  <input id="lName" placeholder="Your name" aria-label="Name" autocomplete="username">
+  <div id="lNames" class="seg" style="grid-template-columns: repeat(2, 1fr)"></div>
+  <input id="lPin" class="money" placeholder="PIN" aria-label="PIN" type="password" inputmode="numeric" maxlength="8" autocomplete="off"
+         style="font-size: 22px; text-align: center; letter-spacing: .3em">
+  <div id="keys"></div>
   <button class="primary">Continue</button>
   <span id="lErr" class="owes"></span>
+  <small id="lTimeout" class="muted"></small>
 </form>
 
 <div id="app" hidden>
@@ -86,7 +93,7 @@
     <span id="status" class="muted grow"></span>
     <button id="sync">Sync</button>
     <button id="settingsBtn" hidden>Settings</button>
-    <button id="logout">Log out</button>
+    <button id="logout">Lock</button>
   </header>
   <div id="warn" class="muted" hidden></div>
 
@@ -99,6 +106,12 @@
       <div class="row"><input id="token" type="password" aria-label="Developer API token"><input id="cookie" type="password" aria-label="Admin Cookie header"><button id="saveSettings">Save</button></div>
     </section>
     <section class="col">
+      <span class="label">Sign-in</span>
+      <label class="row">Sign out after <input id="timeout" class="money" inputmode="numeric" aria-label="Minutes" style="flex: none; width: 64px; text-align: right"> minutes without activity</label>
+      <label class="row"><input id="lockAfter" type="checkbox"> Ask for the PIN again after every change</label>
+      <div><button id="saveSecurity">Save</button></div>
+    </section>
+    <section class="col">
       <span class="label">Tournament</span>
       <div class="row"><input id="link" placeholder="start.gg tournament link or short link" aria-label="Tournament link"><button id="import">Import</button></div>
     </section>
@@ -106,7 +119,7 @@
       <span class="label">Team</span>
       <div id="users" class="col"></div>
       <div class="row">
-        <input id="uName" placeholder="Name" aria-label="New user name"><input id="uPass" type="password" placeholder="Password" aria-label="New user password">
+        <input id="uName" placeholder="Name" aria-label="New user name"><input id="uPass" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4 to 8 digits)" aria-label="New user PIN">
         <label class="row"><input id="uAdmin" type="checkbox"> Admin</label>
         <button id="addUser">Add or reset</button>
       </div>
@@ -127,7 +140,7 @@
     <aside id="detail" class="col" hidden>
       <div class="row"><h2 id="dName" class="grow"></h2><button id="close">Close</button></div>
       <span id="dReal" class="muted"></span>
-      <span class="label">Balance</span>
+      <span id="dLabel" class="label"></span>
       <span id="dOwed"></span>
       <div id="dEvents"></div>
       <div id="dReview" class="col">
@@ -163,11 +176,11 @@ const el = (tag, props, ...kids) => { const e = Object.assign(document.createEle
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';
 const FILTERS = { 'All': () => true, 'Owing': p => p.owes, 'Not arrived': p => !p.isCheckedIn, 'Needs review': p => p.needsReview };
-let S, isAdmin, selId = null, filter = 'All', method = 'Cash';
+let S, isAdmin, selId = null, filter = 'All', method = 'Cash', who = '', active = Date.now();
 
 async function api(method, url, body) {
   const r = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (r.status === 401 && url !== 'login') { showLogin(); throw new Error('Logged out'); }
+  if (r.status === 401) { if (url === 'login') throw new Error('Wrong PIN'); showLogin(); throw new Error('Logged out'); }
   const text = await r.text();
   if (!r.ok) throw new Error(text || 'Request failed (' + r.status + ')');
   return text ? JSON.parse(text) : null;
@@ -180,22 +193,34 @@ const edit = (method, path, body) => api(method, `players/${selId}/${path}`, bod
 const seg = (id, names, current, pick) => $(id).replaceChildren(...names.map(n =>
   el('button', { type: 'button', className: n === current ? 'on' : '', onclick: () => { pick(n); render(); } }, n)));
 
-function showLogin() { $('login').hidden = false; $('app').hidden = true; S = null; }
+// The sign-in screen: pick a name, enter the PIN. The last person stays selected, so a lock only needs the PIN again
+async function showLogin() {
+  $('login').hidden = false; $('app').hidden = true; S = null; $('lPin').value = '';
+  const info = await api('GET', 'login');
+  if (!info.names.includes(who)) who = info.names[0] ?? '';
+  $('lTitle').textContent = info.setup ? 'Set up the desk' : "Who's at the desk?";
+  $('lSetup').hidden = $('lName').hidden = !info.setup;
+  $('lNames').hidden = info.setup;
+  const names = () => $('lNames').replaceChildren(...info.names.map(n => el('button', { type: 'button', className: n === who ? 'on' : '', onclick: () => { who = n; names(); $('lPin').focus(); } }, n)));
+  names();
+  $('lTimeout').textContent = `Signs out after ${info.timeoutMinutes} minutes without activity.`;
+}
 
 async function load() {
   const r = await api('GET', 'state');
   ({ state: S, isAdmin } = r);
   $('login').hidden = true; $('app').hidden = false;
-  $('logout').textContent = 'Log out ' + r.user;
+  $('logout').textContent = `Lock (${who = r.user})`;
   $('settingsBtn').hidden = !isAdmin;
   if (isAdmin && !$('settings').hidden) loadAdmin();
   render();
 }
 
-async function loadAdmin() {
+async function loadAdmin(opening) {
   const [s, users] = await Promise.all([api('GET', 'settings'), api('GET', 'users')]);
   $('account').textContent = S.account ? 'Signed in as ' + S.account : s.hasCookie ? 'Using a saved Cookie header' : "Not signed in, so amounts owed aren't syncing";
   $('token').placeholder = 'Developer API token' + (s.hasToken ? ' (saved)' : ' (optional)');
+  if (opening) { $('timeout').value = S.timeoutMinutes; $('lockAfter').checked = S.lockAfterChange; }
   $('cookie').placeholder = 'Admin Cookie header' + (s.hasCookie ? ' (saved)' : ' (optional)');
   $('users').replaceChildren(...users.map(u => el('div', { className: 'row' }, el('span', { className: 'grow' }, u.name),
     el('span', { className: 'muted' }, u.isAdmin ? 'Admin' : ''), el('button', { onclick: act(() => confirm(`Remove ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, 'Remove'))));
@@ -226,6 +251,7 @@ function render() {
   if (!p) return;
   $('dName').textContent = p.display;
   $('dReal').textContent = p.name;
+  $('dLabel').textContent = p.balanceLabel;
   $('dOwed').textContent = p.owedText; $('dOwed').className = tone(p);
   $('dReview').hidden = !p.needsReview;
   $('dConflict').textContent = p.conflictText;
@@ -244,31 +270,39 @@ function select(id) {
   render();
 }
 
+const saveSettings = () => api('PUT', 'settings', { token: $('token').value || null, cookie: $('cookie').value || null,
+  timeoutMinutes: parseInt($('timeout').value) || S.timeoutMinutes, lockAfterChange: $('lockAfter').checked });
 const number = id => { const n = parseFloat($(id).value); if (isNaN(n)) throw new Error('Enter an amount'); return n; };
 const take = checkIn => act(async () => {
   await edit('POST', 'pay', { amount: number('amount'), method, note: $('payNote').value, checkIn });
   await load(); select(selId);
 });
 
+$('keys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', '⌫'].map(k => el('button', { type: 'button', onclick: () => {
+  const pin = $('lPin');
+  $('lErr').textContent = '';
+  pin.value = k === 'Clear' ? '' : k === '⌫' ? pin.value.slice(0, -1) : (pin.value + k).slice(0, 8);
+} }, k)));
 $('login').onsubmit = async e => {
   e.preventDefault();
-  try { await api('POST', 'login', { name: $('lName').value, password: $('lPass').value }); $('lPass').value = $('lErr').textContent = ''; await load(); }
-  catch { $('lErr').textContent = 'Wrong name or password'; }
+  try { await api('POST', 'login', { name: $('lName').hidden ? who : $('lName').value, pin: $('lPin').value }); $('lErr').textContent = ''; active = Date.now(); await load(); }
+  catch (err) { $('lErr').textContent = err.message; $('lPin').value = ''; }
 };
 $('logout').onclick = () => api('POST', 'logout').then(showLogin);
 $('search').oninput = render;
 $('close').onclick = () => select(null);
-$('settingsBtn').onclick = () => { $('desk').hidden = !($('settings').hidden = !$('settings').hidden); if ($('desk').hidden) loadAdmin(); };
+$('settingsBtn').onclick = () => { $('desk').hidden = !($('settings').hidden = !$('settings').hidden); if ($('desk').hidden) loadAdmin(true); };
 $('sync').onclick = act(() => api('POST', 'sync'));
 $('import').onclick = act(() => (!S.slug || confirm('Importing a different tournament backs up, then clears, the current players and payments. Continue?'))
   && api('POST', 'import', { value: $('link').value }));
 $('saveSettings').onclick = act(async () => {
-  await api('PUT', 'settings', { token: $('token').value || null, cookie: $('cookie').value || null });
+  await saveSettings();
   $('token').value = $('cookie').value = '';
   await api('POST', 'sync');
 });
+$('saveSecurity').onclick = act(() => saveSettings());
 $('addUser').onclick = act(async () => {
-  await api('POST', 'users', { name: $('uName').value, password: $('uPass').value, isAdmin: $('uAdmin').checked });
+  await api('POST', 'users', { name: $('uName').value, pin: $('uPass').value, isAdmin: $('uAdmin').checked });
   $('uName').value = $('uPass').value = ''; $('uAdmin').checked = false;
 });
 $('payCheckin').onclick = take(true);
@@ -280,7 +314,12 @@ $('keep').onclick = act(() => edit('POST', 'keep'));
 $('useRemote').onclick = $('reset').onclick = act(() => edit('POST', 'reset'));
 
 load().catch(showLogin);
-setInterval(() => S && load().catch(() => {}), 5000);
+// Idle sign-out: clicks and key presses count as activity
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => active = Date.now(), true);
+setInterval(() => {
+  if (!S) return;
+  if (Date.now() - active > S.timeoutMinutes * 60000) $('logout').onclick(); else load().catch(() => {});
+}, 5000);
 </script>
 </body>
 </html>

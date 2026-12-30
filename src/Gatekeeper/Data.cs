@@ -27,6 +27,10 @@ public class Config
     public string Slug { get; set; } = "";
     public DateTimeOffset? LastSync { get; set; }
     public string Error { get; set; } = "";
+    /// <summary>Minutes without activity before a UI returns to the sign-in screen.</summary>
+    public int TimeoutMinutes { get; set; } = 15;
+    /// <summary>Return to the sign-in screen after every change to a player.</summary>
+    public bool LockAfterChange { get; set; }
 }
 
 public record PlayerEvent(long Id, string Name, decimal Fee, bool? Paid);
@@ -77,7 +81,10 @@ public class Player
     [NotMapped] public string CheckInAction => IsCheckedIn ? "Undo check-in" : "Check in";
     [NotMapped] public string Display => (Prefix == "" ? Tag : $"{Prefix} | {Tag}") + (Removed ? " (removed on start.gg)" : "");
     [NotMapped] public string EventsText => string.Join(" · ", Events.Select(e => e.Name));
-    [NotMapped] public string OwedText => LocalOwed == null && Balance == null ? "—" : Owed.ToString("$0.00");
+    /// <summary>What is owed; once paid up, what was paid (or the entry fees, if it was paid on start.gg), for reference.</summary>
+    [NotMapped] public string OwedText => !Owes && !PaidUp ? "—"
+        : (Owes ? Owed : Payments.Sum(x => x.Amount) is > 0 and var paid ? paid : Events.Sum(e => e.Fee)).ToString("$0.00");
+    [NotMapped] public string BalanceLabel => Owes ? "OWES" : PaidUp ? "PAID" : "BALANCE";
     [NotMapped] public string ConflictText => string.Join(". ", new[] {
         OwedConflict ? $"start.gg now says {Balance:$0.00} owed" : null,
         CheckInConflict ? $"start.gg now says {(CheckedIn ? "checked in" : "not checked in")}" : null }.OfType<string>());

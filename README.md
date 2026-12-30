@@ -14,7 +14,8 @@ dotnet run --project src/Gatekeeper -- --headless  # web UI only
 dotnet test
 ```
 
-The first launch asks for an admin name and password. Then, under **Settings**:
+The first launch asks for an admin name and a 4 to 8 digit PIN. After that, signing in is picking your name and
+entering your PIN; five wrong PINs in a row lock that name for a minute. Then, under **Settings**:
 
 1. Press **Sign in to start.gg** and log in as a tournament admin in the window that opens. Balances and per-event
    paid flags only exist on start.gg's internal site API and are admin-only; Gatekeeper reads the session from that
@@ -27,7 +28,8 @@ The first launch asks for an admin name and password. Then, under **Settings**:
 2. Paste a tournament link, slug or short link (`start.gg/xyz`) and **Import**. One tournament is tracked at a time;
    importing another first copies the database to `gatekeeper.<slug>-<timestamp>.db`.
 
-Admins can also add staff accounts there. Staff can record payments, check-ins and notes; only admins import,
+Admins can also add staff accounts there, set how long a UI may sit idle before it returns to the sign-in screen
+(15 minutes by default), and turn on asking for the PIN again after every change. Staff can record payments, check-ins and notes; only admins import,
 void payments, and manage users and credentials.
 
 ## Local changes win
