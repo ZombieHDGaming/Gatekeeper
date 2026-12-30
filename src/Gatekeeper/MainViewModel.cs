@@ -13,9 +13,9 @@ public partial class MainViewModel : ObservableObject
     bool _confirmReplace, _signedOut;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LoggedIn), nameof(IsAdmin))] User? _user;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players), nameof(Status), nameof(Summary), nameof(SignedIn), nameof(Account))] State? _state;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players), nameof(Status), nameof(Warning), nameof(Stats), nameof(SignedIn), nameof(Account))] State? _state;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _search = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] bool _owingOnly;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _filter = "All";
     [ObservableProperty] Player? _selected;
     [ObservableProperty] bool _needsSetup, _showSettings, _newAdmin;
     [ObservableProperty] string _loginName = "", _loginPassword = "", _message = "";
@@ -35,16 +35,29 @@ public partial class MainViewModel : ObservableObject
     public bool SignedIn => State is { Account: not "" };
     public string Account => SignedIn ? $"start.gg: signed in as {State!.Account}" : "start.gg: not signed in, so amounts owed aren't syncing";
     public string[] Methods { get; } = ["Cash", "Card", "Venmo", "PayPal", "Zelle", "Other"];
+    public string[] Filters { get; } = ["All", "Owing", "Not arrived", "Needs review"];
     public string WebUrl { get; } = $"Browser UI for other devices on this network: http://{Dns.GetHostName()}:5080";
 
-    public List<Player> Players => (State?.Players ?? []).Where(p => (!OwingOnly || p.Owed > 0)
-        && (p.Tag + " " + p.Prefix + " " + p.Name).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+    public List<Player> Players => (State?.Players ?? []).Where(p => Filter switch
+        {
+            "Owing" => p.Owes,
+            "Not arrived" => !p.IsCheckedIn,
+            "Needs review" => p.NeedsReview,
+            _ => true,
+        } && (p.Tag + " " + p.Prefix + " " + p.Name).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
-    public string Status => State is not { Slug: not "" } s ? "No tournament imported"
-        : $"{s.Name} · synced {s.LastSync?.ToLocalTime():T}" + (s.Error == "" ? "" : $" · ⚠ {s.Error}");
+    public string Status => State is not { Slug: not "" } s ? "No tournament imported" : $"{s.Name}  ·  synced {s.LastSync?.ToLocalTime():T}";
+    public string Warning => State?.Error ?? "";
 
-    public string Summary => State is not { } s ? "" : $"{s.Players.Count} players · {s.Players.Count(p => p.IsCheckedIn)} checked in · "
-        + $"{s.Players.Count(p => p.Owed > 0)} owing {s.Players.Sum(p => Math.Max(p.Owed, 0)):0.00} · collected {s.Players.Sum(p => p.Payments.Sum(x => x.Amount)):0.00}";
+    public record Stat(string Label, string Value, string Sub, bool Owes = false, bool PaidUp = false);
+
+    public Stat[] Stats => State?.Players is not { } all ? [] :
+    [
+        new("PLAYERS", all.Count.ToString(), "registered"),
+        new("CHECKED IN", all.Count(p => p.IsCheckedIn).ToString(), $"{all.Count(p => !p.IsCheckedIn)} still to arrive"),
+        new("OUTSTANDING", all.Sum(p => Math.Max(p.Owed, 0)).ToString("$0.00"), $"{all.Count(p => p.Owes)} players owe", Owes: all.Any(p => p.Owes)),
+        new("COLLECTED", all.Sum(p => p.Payments.Sum(x => x.Amount)).ToString("$0.00"), $"{all.Sum(p => p.Payments.Count)} payments", PaidUp: true),
+    ];
 
     partial void OnSelectedChanged(Player? value)
     {
@@ -146,10 +159,17 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand] Task DeleteUser(User u) => Try(() => _gate.DeleteUser(u.Id));
 
-    [RelayCommand] async Task Pay()
+    [RelayCommand] Task Pay() => Take(false);
+    [RelayCommand] Task PayAndCheckIn() => Take(true);
+
+    async Task Take(bool checkIn)
     {
         if (!decimal.TryParse(PayAmount, out var amount)) { Message = "Enter a payment amount"; return; }
-        await Edit(p => p.Pay(amount, PayMethod, PayNote, User!.Name));
+        await Edit(p =>
+        {
+            p.Pay(amount, PayMethod, PayNote, User!.Name);
+            if (checkIn) p.SetCheckIn(true);
+        });
         (PayAmount, PayNote) = (Math.Max(Selected?.Owed ?? 0, 0).ToString("0.00"), "");
     }
 

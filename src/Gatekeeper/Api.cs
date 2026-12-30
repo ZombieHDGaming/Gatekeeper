@@ -11,7 +11,7 @@ public static class Api
 {
     record LoginReq(string Name, string Password);
     record UserReq(string Name, string Password, bool IsAdmin);
-    record PayReq(decimal Amount, string Method, string? Note);
+    record PayReq(decimal Amount, string Method, string? Note, bool CheckIn);
     record SettingsReq(string? Token, string? Cookie);
     record Val<T>(T Value);
 
@@ -41,7 +41,11 @@ public static class Api
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapGet("/state", async (Gate g, ClaimsPrincipal u) => new { user = u.Identity!.Name, isAdmin = u.IsInRole("admin"), state = await g.State() });
         api.MapPost("/sync", (Gate g) => g.Sync());
-        api.MapPost("/players/{id}/pay", (long id, PayReq r, Gate g, ClaimsPrincipal u) => g.Edit(id, p => p.Pay(r.Amount, r.Method, r.Note ?? "", u.Identity!.Name!)));
+        api.MapPost("/players/{id}/pay", (long id, PayReq r, Gate g, ClaimsPrincipal u) => g.Edit(id, p =>
+        {
+            p.Pay(r.Amount, r.Method, r.Note ?? "", u.Identity!.Name!);
+            if (r.CheckIn) p.SetCheckIn(true);
+        }));
         api.MapPut("/players/{id}/owed", (long id, Val<decimal?> v, Gate g) => g.Edit(id, p => p.SetOwed(v.Value)));
         api.MapPut("/players/{id}/checkin", (long id, Val<bool?> v, Gate g) => g.Edit(id, p => p.SetCheckIn(v.Value)));
         api.MapPut("/players/{id}/note", (long id, Val<string> v, Gate g) => g.Edit(id, p => p.Note = v.Value));

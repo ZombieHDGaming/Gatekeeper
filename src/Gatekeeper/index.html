@@ -3,114 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Gatekeeper</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --warn: #ffa50040; }
+  :root { --bg: #0A0B0D; --raised: #121418; --line: #23262C; --ink: #EDEFF2; --muted: #8A909B; --red: #FF5A5F; --green: #3DD68C;
+          --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; font: 15px system-ui, sans-serif; }
-  input, select, button, textarea { font: inherit; padding: 6px 8px; }
-  input, textarea { min-width: 0; }
-  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .col { display: flex; flex-direction: column; gap: 6px; }
-  .grow { flex: 1; }
-  .err { color: #d33; }
-  .warn { background: var(--warn); padding: 6px; border-radius: 4px; }
-  .dim { opacity: .7; }
-  #login { max-width: 280px; margin: 20vh auto; }
-  #app { height: 100vh; padding: 8px; }
-  #settings { border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
-  #main { display: flex; gap: 8px; min-height: 0; }
-  #list { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
-  #list div { display: grid; grid-template-columns: 2fr 3fr 70px 110px 40px; gap: 8px; padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--line); }
-  #list div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #list div.sel { background: #48f4; }
-  #list b { text-align: right; }
-  #detail { width: 340px; overflow: auto; }
-  #detail > * { flex-shrink: 0; }
-  h1, h2, h3 { margin: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 20px; font-size: 26px; font-weight: 600; }
+  h2 { margin: 0; font-size: 22px; font-weight: 600; }
+  input, select, button, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  input, textarea { background: var(--raised); width: 100%; }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  input[type=checkbox] { width: auto; accent-color: var(--ink); }
+  button { background: none; cursor: pointer; white-space: nowrap; padding: 7px 12px; }
+  button:hover { border-color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .primary { background: var(--ink); color: var(--bg); font-weight: 600; padding: 11px 12px; border-color: var(--ink); }
+  .primary:hover { background: #fff; }
+  .label { font-size: 11px; font-weight: 600; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  .muted { color: var(--muted); }
+  .money { font-family: var(--mono); }
+  .owes { color: var(--red); }
+  .paid { color: var(--green); }
+  .review { color: var(--red); font-weight: 700; font-size: 12px; letter-spacing: .06em; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .half > * { flex: 1; }
+  .row > input:not([type=checkbox]), .row > textarea { flex: 1 1 0; width: auto; }
+  .seg { display: grid; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; }
+  .seg button { border: 0; color: var(--muted); border-radius: 5px; }
+  .seg button.on { background: #1D2026; color: var(--ink); }
+
+  #login { max-width: 300px; margin: 22vh auto 0; padding: 0 16px; }
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+  #warn { padding: 8px 24px 0; }
+  #settings { width: 100%; max-width: 728px; padding: 24px; margin: 0 auto; }
+  #settings section { border-top: 1px solid var(--line); padding: 20px 0; }
+  #desk { flex: 1; display: flex; flex-wrap: wrap; }
+  main { flex: 999 1 560px; min-width: 0; padding: 20px 24px; }
+  #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  #stats b { display: block; font: 600 28px var(--mono); }
+  #stats small { color: var(--muted); }
+  #tabs { grid-auto-flow: column; }
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 100px 110px 120px; gap: 0 24px; padding: 11px 16px; align-items: center; }
+  .cols > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cols > :nth-child(3), .cols > :nth-child(5) { text-align: right; }
+  #list { border-top: 1px solid var(--line); }
+  #list .cols { border-bottom: 1px solid var(--line); cursor: pointer; width: 100%; border-radius: 0; border-width: 0 0 1px; text-align: left; }
+  #list .cols:hover, #list .cols.sel { background: var(--raised); }
+  #detail { flex: 1 1 340px; max-width: 100%; border-left: 1px solid var(--line); padding: 24px; }
+  #detail .label { margin-top: 16px; }
+  #dOwed { font: 600 40px var(--mono); }
+  #dEvents button { display: flex; justify-content: space-between; gap: 12px; width: 100%; border: 0; padding: 4px 0; color: var(--muted); }
   @media (max-width: 760px) {
-    #status { flex-basis: 100%; order: 9; }
-    #list div { grid-template-columns: 1fr 60px 30px; }
-    #list div > :nth-child(2), #list div > :nth-child(4) { display: none; }
-    #detail { position: fixed; inset: 0; width: auto; padding: 8px; background: Canvas; }
+    .cols { grid-template-columns: minmax(0, 1fr) 90px; }
+    .cols > :nth-child(2), .cols > :nth-child(4) { display: none; }
+    .cols > :nth-child(5) { grid-column: 1 / -1; text-align: left; }
+    .cols > :nth-child(5):empty { display: none; }
+    header > .label { flex: 1; } #status { order: 9; flex-basis: 100%; }
+    .tools { flex-wrap: wrap; } #tabs { width: 100%; }
+    #detail { position: fixed; inset: 0; overflow: auto; background: var(--bg); border: 0; }
   }
 </style>
 </head>
 <body>
 <form id="login" class="col" hidden>
-  <h1>Gatekeeper</h1>
-  <input id="lName" placeholder="Name" autocomplete="username">
-  <input id="lPass" placeholder="Password" type="password" autocomplete="current-password">
-  <button>Log in</button>
-  <span id="lErr" class="err"></span>
+  <span class="label" style="color: var(--ink)">Gatekeeper</span>
+  <h1 style="margin: 0 0 6px">Sign in</h1>
+  <input id="lName" placeholder="Name" aria-label="Name" autocomplete="username">
+  <input id="lPass" placeholder="Password" aria-label="Password" type="password" autocomplete="current-password">
+  <button class="primary">Continue</button>
+  <span id="lErr" class="owes"></span>
 </form>
 
-<div id="app" class="col" hidden>
-  <div class="row">
-    <input id="search" placeholder="Search players" type="search">
-    <label><input id="owing" type="checkbox"> Owing only</label>
-    <button id="sync">Sync now</button>
-    <span id="status" class="grow"></span>
-    <span id="user"></span>
+<div id="app" hidden>
+  <header>
+    <span class="label" style="color: var(--ink)">Gatekeeper</span>
+    <span id="status" class="muted grow"></span>
+    <button id="sync">Sync</button>
     <button id="settingsBtn" hidden>Settings</button>
     <button id="logout">Log out</button>
-  </div>
+  </header>
+  <div id="warn" class="muted" hidden></div>
 
-  <div id="settings" class="col" hidden>
-    <div class="row"><input id="link" class="grow" placeholder="start.gg tournament link or short link"><button id="import">Import</button></div>
-    <div class="row">
-      <input id="token" class="grow" type="password" placeholder="start.gg developer API token">
-      <input id="cookie" class="grow" type="password" placeholder="Sign in to start.gg from the desktop app, or paste an admin Cookie header">
-      <button id="saveSettings">Save</button>
-    </div>
-    <div class="row">
-      <input id="uName" placeholder="New user name">
-      <input id="uPass" type="password" placeholder="Password">
-      <label><input id="uAdmin" type="checkbox"> Admin</label>
-      <button id="addUser">Add user / reset password</button>
-      <span id="users" class="row"></span>
-    </div>
-  </div>
-
-  <div id="main" class="grow">
-    <div id="list"></div>
-    <div id="detail" class="col" hidden>
-      <div class="row"><h2 id="dName" class="grow"></h2><button id="close">Close</button></div>
-      <span id="dReal"></span>
-      <h1 id="dOwed"></h1>
-      <span id="dBalance"></span>
-      <div id="dConflict" class="warn col"><span id="dConflictText"></span><button id="keep">Keep local values</button></div>
-      <button id="reset">Discard local values, use start.gg</button>
-      <div class="row"><button id="checkin">Toggle check-in</button><span id="dCheckin"></span></div>
-
-      <h3>Record payment</h3>
-      <div id="dEvents" class="col"></div>
+  <div id="settings" hidden>
+    <h1>Settings</h1>
+    <section class="col">
+      <span class="label">start.gg account</span>
+      <span id="account"></span>
+      <span class="muted">Sign in to start.gg from the Gatekeeper desktop app. A developer API token or an admin Cookie header can be saved here instead.</span>
+      <div class="row"><input id="token" type="password" aria-label="Developer API token"><input id="cookie" type="password" aria-label="Admin Cookie header"><button id="saveSettings">Save</button></div>
+    </section>
+    <section class="col">
+      <span class="label">Tournament</span>
+      <div class="row"><input id="link" placeholder="start.gg tournament link or short link" aria-label="Tournament link"><button id="import">Import</button></div>
+    </section>
+    <section class="col">
+      <span class="label">Team</span>
+      <div id="users" class="col"></div>
       <div class="row">
-        <input id="amount" placeholder="Amount" inputmode="decimal" style="width:100px">
-        <select id="method"><option>Cash<option>Card<option>Venmo<option>PayPal<option>Zelle<option>Other</select>
-        <button id="pay">Record</button>
+        <input id="uName" placeholder="Name" aria-label="New user name"><input id="uPass" type="password" placeholder="Password" aria-label="New user password">
+        <label class="row"><input id="uAdmin" type="checkbox"> Admin</label>
+        <button id="addUser">Add or reset</button>
       </div>
-      <input id="payNote" placeholder="Payment note">
-
-      <div class="row"><input id="owedInput" placeholder="Override owed" inputmode="decimal" style="width:140px"><button id="setOwed">Set owed</button></div>
-
-      <textarea id="note" placeholder="Note" rows="3"></textarea>
-      <button id="saveNote">Save note</button>
-
-      <h3>Payments</h3>
-      <div id="dPayments" class="col"></div>
-    </div>
+    </section>
   </div>
-  <div id="summary"></div>
+
+  <div id="desk">
+    <main>
+      <div id="stats"></div>
+      <div class="row tools" style="margin-bottom: 12px">
+        <input id="search" class="grow" placeholder="Search by tag or name" aria-label="Search players" type="search">
+        <div id="tabs" class="seg"></div>
+      </div>
+      <div class="cols label" style="padding-top: 0; padding-bottom: 8px"><span>Player</span><span>Events</span><span>Balance</span><span>Check-in</span><span></span></div>
+      <div id="list"></div>
+    </main>
+
+    <aside id="detail" class="col" hidden>
+      <div class="row"><h2 id="dName" class="grow"></h2><button id="close">Close</button></div>
+      <span id="dReal" class="muted"></span>
+      <span class="label">Balance</span>
+      <span id="dOwed"></span>
+      <div id="dEvents"></div>
+      <div id="dReview" class="col">
+        <span class="review">NEEDS REVIEW</span>
+        <span id="dConflict"></span>
+        <div class="row half"><button id="keep">Keep ours</button><button id="useRemote">Use start.gg</button></div>
+      </div>
+
+      <span class="label">Payment</span>
+      <input id="amount" class="money" placeholder="Amount" aria-label="Amount" inputmode="decimal" style="font-size: 18px">
+      <div id="methods" class="seg" style="grid-template-columns: repeat(3, 1fr)"></div>
+      <input id="payNote" placeholder="Payment note" aria-label="Payment note">
+      <button id="payCheckin" class="primary">Take payment and check in</button>
+      <div class="row half"><button id="pay">Payment only</button><button id="checkin"></button></div>
+
+      <span class="label">Adjust</span>
+      <div class="row"><input id="owedInput" class="money" placeholder="New balance" aria-label="New balance" inputmode="decimal"><button id="setOwed">Set balance</button></div>
+      <button id="reset">Reset to start.gg values</button>
+
+      <span class="label">Note</span>
+      <div class="row" style="align-items: flex-start"><textarea id="note" placeholder="For other staff" aria-label="Note" rows="2"></textarea><button id="saveNote">Save</button></div>
+
+      <span class="label">History</span>
+      <div id="dPayments" class="col muted"></div>
+    </aside>
+  </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 // Builds an element; children are strings (as text, never HTML: gamer tags come from start.gg) or nodes
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const money = n => n.toFixed(2);
-let S, isAdmin, selId = null;
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';
+const FILTERS = { 'All': () => true, 'Owing': p => p.owes, 'Not arrived': p => !p.isCheckedIn, 'Needs review': p => p.needsReview };
+let S, isAdmin, selId = null, filter = 'All', method = 'Cash';
 
 async function api(method, url, body) {
   const r = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -123,6 +176,9 @@ async function api(method, url, body) {
 const act = fn => async () => { try { await fn(); } catch (e) { if (e.message !== 'Logged out') alert(e.message); } await load().catch(() => {}); };
 const selected = () => S?.players.find(p => p.id === selId);
 const edit = (method, path, body) => api(method, `players/${selId}/${path}`, body);
+// A row of mutually exclusive buttons
+const seg = (id, names, current, pick) => $(id).replaceChildren(...names.map(n =>
+  el('button', { type: 'button', className: n === current ? 'on' : '', onclick: () => { pick(n); render(); } }, n)));
 
 function showLogin() { $('login').hidden = false; $('app').hidden = true; S = null; }
 
@@ -130,7 +186,7 @@ async function load() {
   const r = await api('GET', 'state');
   ({ state: S, isAdmin } = r);
   $('login').hidden = true; $('app').hidden = false;
-  $('user').textContent = r.user;
+  $('logout').textContent = 'Log out ' + r.user;
   $('settingsBtn').hidden = !isAdmin;
   if (isAdmin && !$('settings').hidden) loadAdmin();
   render();
@@ -138,23 +194,31 @@ async function load() {
 
 async function loadAdmin() {
   const [s, users] = await Promise.all([api('GET', 'settings'), api('GET', 'users')]);
-  $('token').placeholder = 'start.gg developer API token' + (s.hasToken ? ' (set)' : '');
-  $('cookie').placeholder = (s.hasCookie ? 'start.gg session is set' : 'Sign in to start.gg from the desktop app, or paste an admin Cookie header');
-  $('users').replaceChildren(...users.map(u => el('button', { title: 'Delete user', onclick: act(() => confirm(`Delete ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, '✕ ' + u.name)));
+  $('account').textContent = S.account ? 'Signed in as ' + S.account : s.hasCookie ? 'Using a saved Cookie header' : "Not signed in, so amounts owed aren't syncing";
+  $('token').placeholder = 'Developer API token' + (s.hasToken ? ' (saved)' : ' (optional)');
+  $('cookie').placeholder = 'Admin Cookie header' + (s.hasCookie ? ' (saved)' : ' (optional)');
+  $('users').replaceChildren(...users.map(u => el('div', { className: 'row' }, el('span', { className: 'grow' }, u.name),
+    el('span', { className: 'muted' }, u.isAdmin ? 'Admin' : ''), el('button', { onclick: act(() => confirm(`Remove ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, 'Remove'))));
 }
 
 function render() {
-  const all = S.players, q = $('search').value.trim().toLowerCase();
-  $('status').textContent = !S.slug ? 'No tournament imported'
-    : `${S.name} · synced ${S.lastSync ? new Date(S.lastSync).toLocaleTimeString() : 'never'}` + (S.error ? ` · ⚠ ${S.error}` : '');
-  $('summary').textContent = `${all.length} players · ${all.filter(p => p.isCheckedIn).length} checked in · `
-    + `${all.filter(p => p.owed > 0).length} owing ${money(all.reduce((t, p) => t + Math.max(p.owed, 0), 0))} · `
-    + `collected ${money(all.reduce((t, p) => t + p.payments.reduce((a, x) => a + x.amount, 0), 0))}`;
+  const all = S.players, q = $('search').value.trim().toLowerCase(), sum = f => all.reduce((t, p) => t + f(p), 0);
+  $('status').textContent = S.slug ? `${S.name}  ·  synced ${S.lastSync ? new Date(S.lastSync).toLocaleTimeString() : 'never'}` : 'No tournament imported';
+  $('warn').hidden = !S.error; $('warn').textContent = S.error;
+  const owing = all.filter(p => p.owes).length, arrived = all.filter(p => p.isCheckedIn).length;
+  $('stats').replaceChildren(...[
+    ['Players', all.length, 'registered', ''], ['Checked in', arrived, `${all.length - arrived} still to arrive`, ''],
+    ['Outstanding', money(sum(p => Math.max(p.owed, 0))), `${owing} players owe`, owing ? 'owes' : ''],
+    ['Collected', money(sum(p => p.payments.reduce((a, x) => a + x.amount, 0))), `${sum(p => p.payments.length)} payments`, 'paid'],
+  ].map(([label, value, sub, cls]) => el('div', {}, el('span', { className: 'label' }, label), el('b', { className: cls }, String(value)), el('small', {}, sub))));
+  seg('tabs', Object.keys(FILTERS), filter, n => filter = n);
+  seg('methods', ['Cash', 'Card', 'Venmo', 'PayPal', 'Zelle', 'Other'], method, n => method = n);
   $('list').replaceChildren(...all
-    .filter(p => (!$('owing').checked || p.owed > 0) && `${p.tag} ${p.prefix} ${p.name}`.toLowerCase().includes(q))
-    .map(p => el('div', { className: p.id === selId ? 'sel' : '', title: p.conflictText, onclick: () => select(p.id) },
-      el('span', {}, p.display), el('span', { className: 'dim' }, p.eventsText), el('b', {}, p.owedText),
-      el('span', {}, p.checkInText), el('span', {}, (p.hasLocal ? '✎ ' : '') + (p.conflictText ? '⚠' : '')))));
+    .filter(p => FILTERS[filter](p) && `${p.tag} ${p.prefix} ${p.name}`.toLowerCase().includes(q))
+    .map(p => el('button', { className: 'cols' + (p.id === selId ? ' sel' : ''), onclick: () => select(p.id) },
+      el('span', {}, el('b', {}, p.display), el('span', { className: 'muted' }, '  ' + p.name)), el('span', { className: 'muted' }, p.eventsText),
+      el('span', { className: 'money' + tone(p) }, p.owedText), el('span', { className: p.isCheckedIn ? '' : 'muted' }, p.checkInText),
+      el('span', { className: 'review', title: p.conflictText }, p.needsReview ? 'NEEDS REVIEW' : ''))));
 
   // Only text is refreshed here, so a sync never wipes what someone is typing in the inputs
   const p = selected();
@@ -162,26 +226,29 @@ function render() {
   if (!p) return;
   $('dName').textContent = p.display;
   $('dReal').textContent = p.name;
-  $('dOwed').textContent = 'Owes ' + p.owedText;
-  $('dBalance').textContent = 'start.gg balance: ' + (p.balance == null ? 'unknown' : money(p.balance));
-  $('dConflict').hidden = !p.conflictText;
-  $('dConflictText').textContent = p.conflictText;
+  $('dOwed').textContent = p.owedText; $('dOwed').className = tone(p);
+  $('dReview').hidden = !p.needsReview;
+  $('dConflict').textContent = p.conflictText;
   $('reset').hidden = !p.hasLocal;
-  $('dCheckin').textContent = p.checkInText;
-  $('dEvents').replaceChildren(...p.events.map(e => el('button', { onclick: () => { $('amount').value = money(e.fee); $('payNote').value = e.name; } },
-    `${e.name} · ${money(e.fee)}` + (e.paid == null ? '' : ` · paid on start.gg: ${e.paid ? 'yes' : 'no'}`))));
-  $('dPayments').replaceChildren(...p.payments.map(x => el('div', { className: 'row' }, el('span', { className: 'grow' }, x.text),
-    ...(isAdmin ? [el('button', { onclick: act(() => confirm('Void this payment?') && edit('DELETE', 'payments/' + x.id)) }, 'Void')] : []))));
+  $('checkin').textContent = p.checkInAction;
+  $('dEvents').replaceChildren(...p.events.map(e => el('button', { title: 'Use this amount', onclick: () => { $('amount').value = e.fee.toFixed(2); $('payNote').value = e.name; } },
+    el('span', {}, e.name), el('span', { className: 'money' }, money(e.fee)))));
+  $('dPayments').replaceChildren(...(p.payments.length ? p.payments.map(x => el('div', { className: 'row' }, el('span', { className: 'grow' }, x.text),
+    ...(isAdmin ? [el('button', { onclick: act(() => confirm('Void this payment?') && edit('DELETE', 'payments/' + x.id)) }, 'Void')] : []))) : ['No payments yet']));
 }
 
 function select(id) {
   selId = id;
   const p = selected();
-  if (p) { $('amount').value = money(Math.max(p.owed, 0)); $('payNote').value = $('owedInput').value = ''; $('note').value = p.note; }
+  if (p) { $('amount').value = Math.max(p.owed, 0).toFixed(2); $('payNote').value = $('owedInput').value = ''; $('note').value = p.note; }
   render();
 }
 
 const number = id => { const n = parseFloat($(id).value); if (isNaN(n)) throw new Error('Enter an amount'); return n; };
+const take = checkIn => act(async () => {
+  await edit('POST', 'pay', { amount: number('amount'), method, note: $('payNote').value, checkIn });
+  await load(); select(selId);
+});
 
 $('login').onsubmit = async e => {
   e.preventDefault();
@@ -189,9 +256,9 @@ $('login').onsubmit = async e => {
   catch { $('lErr').textContent = 'Wrong name or password'; }
 };
 $('logout').onclick = () => api('POST', 'logout').then(showLogin);
-$('search').oninput = $('owing').onchange = render;
+$('search').oninput = render;
 $('close').onclick = () => select(null);
-$('settingsBtn').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) loadAdmin(); };
+$('settingsBtn').onclick = () => { $('desk').hidden = !($('settings').hidden = !$('settings').hidden); if ($('desk').hidden) loadAdmin(); };
 $('sync').onclick = act(() => api('POST', 'sync'));
 $('import').onclick = act(() => (!S.slug || confirm('Importing a different tournament backs up, then clears, the current players and payments. Continue?'))
   && api('POST', 'import', { value: $('link').value }));
@@ -204,15 +271,13 @@ $('addUser').onclick = act(async () => {
   await api('POST', 'users', { name: $('uName').value, password: $('uPass').value, isAdmin: $('uAdmin').checked });
   $('uName').value = $('uPass').value = ''; $('uAdmin').checked = false;
 });
-$('pay').onclick = act(async () => {
-  await edit('POST', 'pay', { amount: number('amount'), method: $('method').value, note: $('payNote').value });
-  await load(); select(selId);
-});
+$('payCheckin').onclick = take(true);
+$('pay').onclick = take(false);
 $('setOwed').onclick = act(async () => { await edit('PUT', 'owed', { value: number('owedInput') }); $('owedInput').value = ''; });
 $('checkin').onclick = act(() => edit('PUT', 'checkin', { value: !selected().isCheckedIn }));
 $('saveNote').onclick = act(() => edit('PUT', 'note', { value: $('note').value }));
 $('keep').onclick = act(() => edit('POST', 'keep'));
-$('reset').onclick = act(() => edit('POST', 'reset'));
+$('useRemote').onclick = $('reset').onclick = act(() => edit('POST', 'reset'));
 
 load().catch(showLogin);
 setInterval(() => S && load().catch(() => {}), 5000);

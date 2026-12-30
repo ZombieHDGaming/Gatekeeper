@@ -40,7 +40,7 @@ public class Payment
     public string Note { get; set; } = "";
     public string By { get; set; } = "";
     public DateTimeOffset At { get; set; }
-    [NotMapped] public string Text => $"{At.ToLocalTime():g} · {Amount:0.00} {Method} · {By}" + (Note == "" ? "" : " · " + Note);
+    [NotMapped] public string Text => $"{At.ToLocalTime():g} · {Amount:$0.00} {Method} · {By}" + (Note == "" ? "" : " · " + Note);
 }
 
 /// <summary>
@@ -70,12 +70,16 @@ public class Player
     [NotMapped] public bool OwedConflict => LocalOwed != null && Balance != BalanceSeen;
     [NotMapped] public bool CheckInConflict => LocalCheckedIn != null && CheckedIn != CheckedInSeen;
     [NotMapped] public bool HasLocal => LocalOwed != null || LocalCheckedIn != null;
-    [NotMapped] public string CheckInText => IsCheckedIn ? "Checked in" : "Not checked in";
+    [NotMapped] public bool Owes => Owed > 0;
+    [NotMapped] public bool PaidUp => Owed <= 0 && (LocalOwed ?? Balance) != null;
+    [NotMapped] public bool NeedsReview => OwedConflict || CheckInConflict;
+    [NotMapped] public string CheckInText => IsCheckedIn ? "Checked in" : "Not arrived";
+    [NotMapped] public string CheckInAction => IsCheckedIn ? "Undo check-in" : "Check in";
     [NotMapped] public string Display => (Prefix == "" ? Tag : $"{Prefix} | {Tag}") + (Removed ? " (removed on start.gg)" : "");
-    [NotMapped] public string EventsText => string.Join(", ", Events.Select(e => e.Name + (e.Paid == true ? " ✓" : "")));
-    [NotMapped] public string OwedText => LocalOwed == null && Balance == null ? "—" : Owed.ToString("0.00");
-    [NotMapped] public string ConflictText => string.Join("; ", new[] {
-        OwedConflict ? $"start.gg now says {Balance:0.00} owed" : null,
+    [NotMapped] public string EventsText => string.Join(" · ", Events.Select(e => e.Name));
+    [NotMapped] public string OwedText => LocalOwed == null && Balance == null ? "—" : Owed.ToString("$0.00");
+    [NotMapped] public string ConflictText => string.Join(". ", new[] {
+        OwedConflict ? $"start.gg now says {Balance:$0.00} owed" : null,
         CheckInConflict ? $"start.gg now says {(CheckedIn ? "checked in" : "not checked in")}" : null }.OfType<string>());
 
     /// <summary>null = follow start.gg again.</summary>

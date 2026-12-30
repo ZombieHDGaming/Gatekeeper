@@ -1,146 +1,215 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:g="using:Gatekeeper"
-        x:Class="Gatekeeper.MainWindow" x:DataType="g:MainViewModel" Title="Gatekeeper" Width="1150" Height="720">
+        x:Class="Gatekeeper.MainWindow" x:DataType="g:MainViewModel" Title="Gatekeeper" Width="1280" Height="800">
   <Panel>
-    <StackPanel IsVisible="{Binding !LoggedIn}" Width="280" VerticalAlignment="Center" Spacing="8">
-      <TextBlock Text="Gatekeeper" FontSize="28" FontWeight="Bold" />
-      <TextBlock IsVisible="{Binding NeedsSetup}" Text="First run: choose a name and password for the admin account." TextWrapping="Wrap" />
+    <StackPanel IsVisible="{Binding !LoggedIn}" Width="300" VerticalAlignment="Center" Spacing="10">
+      <TextBlock Classes="label" Text="GATEKEEPER" FontSize="13" Foreground="{StaticResource Ink}" />
+      <TextBlock Text="Sign in" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Classes="muted" IsVisible="{Binding NeedsSetup}" Text="First run: choose a name and password for the admin account." TextWrapping="Wrap" />
       <TextBox PlaceholderText="Name" Text="{Binding LoginName}" />
       <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding LoginPassword}" />
-      <Button Content="Log in" Command="{Binding LoginCommand}" IsDefault="True" HorizontalAlignment="Stretch" />
-      <TextBlock Text="{Binding Message}" Foreground="Red" TextWrapping="Wrap" />
+      <Button Classes="primary" Content="Continue" Command="{Binding LoginCommand}" IsDefault="True" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="owes" Text="{Binding Message}" TextWrapping="Wrap" />
     </StackPanel>
 
-    <DockPanel IsVisible="{Binding LoggedIn}" Margin="8">
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-          <TextBlock Text="{Binding User.Name}" VerticalAlignment="Center" />
-          <ToggleButton Content="Settings" IsChecked="{Binding ShowSettings}" IsVisible="{Binding IsAdmin}" />
-          <Button Content="Log out" Command="{Binding LogoutCommand}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <TextBox PlaceholderText="Search players" Text="{Binding Search}" Width="220" />
-          <CheckBox Content="Owing only" IsChecked="{Binding OwingOnly}" />
-          <Button Content="Sync now" Command="{Binding SyncCommand}" />
-        </StackPanel>
-      </DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,6" />
-      <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" Foreground="Red" TextWrapping="Wrap"
-                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-      <Border DockPanel.Dock="Top" IsVisible="{Binding ShowSettings}" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,6">
-        <StackPanel Spacing="6">
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Import" Command="{Binding ImportCommand}" Margin="6,0,0,0" />
-            <TextBox PlaceholderText="start.gg tournament link or short link" Text="{Binding Link}" />
-          </DockPanel>
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveSettingsCommand}" Margin="6,0,0,0" />
-            <TextBox PlaceholderText="start.gg developer API token (optional)" PasswordChar="•" Text="{Binding Token}" />
-          </DockPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="Sign in to start.gg" Command="{Binding SignInCommand}" IsVisible="{Binding !SignedIn}" />
-            <Button Content="Sign out of start.gg" Command="{Binding SignOutCommand}" IsVisible="{Binding SignedIn}" />
-            <TextBlock Text="{Binding Account}" VerticalAlignment="Center" />
+    <DockPanel IsVisible="{Binding LoggedIn}">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,12">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Content="Sync" Command="{Binding SyncCommand}" />
+            <ToggleButton Content="Settings" IsChecked="{Binding ShowSettings}" IsVisible="{Binding IsAdmin}" />
+            <Button Content="{Binding User.Name, StringFormat='Log out {0}'}" Command="{Binding LogoutCommand}" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBox PlaceholderText="New user name" Text="{Binding NewName}" Width="160" />
-            <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding NewPassword}" Width="160" />
-            <CheckBox Content="Admin" IsChecked="{Binding NewAdmin}" />
-            <Button Content="Add user / reset password" Command="{Binding AddUserCommand}" />
-            <ItemsControl ItemsSource="{Binding Users}" VerticalAlignment="Center">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <TextBlock Classes="label" Text="GATEKEEPER" FontSize="12" Foreground="{StaticResource Ink}" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{Binding Status}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <StackPanel DockPanel.Dock="Top" Margin="24,8,24,0">
+        <TextBlock Classes="muted" Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="owes" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <Panel>
+        <ScrollViewer IsVisible="{Binding ShowSettings}">
+          <StackPanel MaxWidth="680" Margin="24">
+            <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,20" />
+            <Border Classes="section">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="label" Text="START.GG ACCOUNT" />
+                <TextBlock Text="{Binding Account}" TextWrapping="Wrap" />
+                <Button Classes="primary" Content="Sign in to start.gg" Command="{Binding SignInCommand}" IsVisible="{Binding !SignedIn}" HorizontalAlignment="Left" />
+                <Button Content="Sign out of start.gg" Command="{Binding SignOutCommand}" IsVisible="{Binding SignedIn}" HorizontalAlignment="Left" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveSettingsCommand}" Margin="8,0,0,0" />
+                  <TextBox PlaceholderText="Developer API token (optional)" PasswordChar="•" Text="{Binding Token}" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="section">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="label" Text="TOURNAMENT" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Import" Command="{Binding ImportCommand}" Margin="8,0,0,0" />
+                  <TextBox PlaceholderText="start.gg tournament link or short link" Text="{Binding Link}" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="section">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="label" Text="TEAM" />
+                <ItemsControl ItemsSource="{Binding Users}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:User">
+                      <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="Remove" CommandParameter="{Binding}"
+                                Command="{Binding $parent[Window].((g:MainViewModel)DataContext).DeleteUserCommand}" />
+                        <TextBlock Classes="muted" DockPanel.Dock="Right" Text="Admin" IsVisible="{Binding IsAdmin}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Add or reset" Command="{Binding AddUserCommand}" Margin="8,0,0,0" />
+                  <CheckBox DockPanel.Dock="Right" Content="Admin" IsChecked="{Binding NewAdmin}" Margin="12,0,0,0" />
+                  <UniformGrid Rows="1">
+                    <TextBox PlaceholderText="Name" Text="{Binding NewName}" Margin="0,0,8,0" />
+                    <TextBox PlaceholderText="Password" PasswordChar="•" Text="{Binding NewPassword}" />
+                  </UniformGrid>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="section">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="label" Text="OTHER DEVICES" />
+                <TextBlock Classes="money" Text="{Binding WebUrl}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel IsVisible="{Binding !ShowSettings}">
+          <Border DockPanel.Dock="Right" Width="380" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0"
+                  IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ScrollViewer>
+              <StackPanel Margin="24" Spacing="8">
+                <TextBlock Text="{Binding Selected.Display}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Selected.Name}" />
+                <TextBlock Classes="label" Text="BALANCE" Margin="0,16,0,0" />
+                <TextBlock Classes="money" Classes.owes="{Binding Selected.Owes}" Classes.paid="{Binding Selected.PaidUp}"
+                           Text="{Binding Selected.OwedText}" FontSize="40" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Selected.Events}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:PlayerEvent">
+                      <Button Classes="link" ToolTip.Tip="Use this amount" CommandParameter="{Binding}"
+                              Command="{Binding $parent[Window].((g:MainViewModel)DataContext).FillEventCommand}">
+                        <DockPanel>
+                          <TextBlock Classes="muted money" DockPanel.Dock="Right" Text="{Binding Fee, StringFormat='${0:0.00}'}" />
+                          <TextBlock Classes="muted" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding Selected.NeedsReview}">
+                  <TextBlock Classes="review" Text="NEEDS REVIEW" />
+                  <TextBlock Text="{Binding Selected.ConflictText}" TextWrapping="Wrap" />
+                  <UniformGrid Rows="1">
+                    <Button Content="Keep ours" Command="{Binding KeepLocalCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" />
+                    <Button Content="Use start.gg" Command="{Binding FollowRemoteCommand}" HorizontalAlignment="Stretch" Margin="4,0,0,0" />
+                  </UniformGrid>
+                </StackPanel>
+
+                <TextBlock Classes="label" Text="PAYMENT" Margin="0,16,0,0" />
+                <TextBox Classes="money" PlaceholderText="Amount" Text="{Binding PayAmount}" FontSize="18" />
+                <ListBox Classes="seg" ItemsSource="{Binding Methods}" SelectedItem="{Binding PayMethod}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="2">
+                  <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                </ListBox>
+                <TextBox PlaceholderText="Payment note" Text="{Binding PayNote}" />
+                <Button Classes="primary" Content="Take payment and check in" Command="{Binding PayAndCheckInCommand}" HorizontalAlignment="Stretch" />
+                <UniformGrid Rows="1">
+                  <Button Content="Payment only" Command="{Binding PayCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" />
+                  <Button Content="{Binding Selected.CheckInAction}" Command="{Binding ToggleCheckInCommand}" HorizontalAlignment="Stretch" Margin="4,0,0,0" />
+                </UniformGrid>
+
+                <TextBlock Classes="label" Text="ADJUST" Margin="0,16,0,0" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Set balance" Command="{Binding SetOwedCommand}" Margin="8,0,0,0" />
+                  <TextBox Classes="money" PlaceholderText="New balance" Text="{Binding OwedInput}" />
+                </DockPanel>
+                <Button Content="Reset to start.gg values" Command="{Binding FollowRemoteCommand}" IsVisible="{Binding Selected.HasLocal}" HorizontalAlignment="Stretch" />
+
+                <TextBlock Classes="label" Text="NOTE" Margin="0,16,0,0" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveNoteCommand}" Margin="8,0,0,0" VerticalAlignment="Top" />
+                  <TextBox PlaceholderText="For other staff" Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" />
+                </DockPanel>
+
+                <TextBlock Classes="label" Text="HISTORY" Margin="0,16,0,0" />
+                <ItemsControl ItemsSource="{Binding Selected.Payments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:Payment">
+                      <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="Void" CommandParameter="{Binding}" Margin="8,0,0,0"
+                                IsVisible="{Binding $parent[Window].((g:MainViewModel)DataContext).IsAdmin}"
+                                Command="{Binding $parent[Window].((g:MainViewModel)DataContext).VoidPaymentCommand}" />
+                        <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+
+          <DockPanel Margin="24,20,24,0">
+            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Stats}" Margin="0,0,0,20">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="g:User">
-                  <Button Content="{Binding Name, StringFormat='✕ {0}'}" ToolTip.Tip="Delete user" CommandParameter="{Binding}"
-                          Command="{Binding $parent[Window].((g:MainViewModel)DataContext).DeleteUserCommand}" />
+                <DataTemplate x:DataType="g:MainViewModel+Stat">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="label" Text="{Binding Label}" />
+                    <TextBlock Classes="money" Classes.owes="{Binding Owes}" Classes.paid="{Binding PaidUp}" Text="{Binding Value}" FontSize="28" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted" Text="{Binding Sub}" FontSize="12" />
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
-          <TextBlock Text="{Binding WebUrl}" />
-        </StackPanel>
-      </Border>
-
-      <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="0,6,0,0" />
-
-      <ScrollViewer DockPanel.Dock="Right" Width="340" Margin="8,0,0,0" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <StackPanel Spacing="6" Margin="0,0,16,0">
-          <TextBlock Text="{Binding Selected.Display}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Selected.Name}" />
-          <TextBlock Text="{Binding Selected.OwedText, StringFormat='Owes {0}'}" FontSize="24" />
-          <TextBlock Text="{Binding Selected.Balance, StringFormat='start.gg balance: {0:0.00}', TargetNullValue='start.gg balance: unknown'}" />
-          <Border Background="#40FFA500" Padding="6" CornerRadius="4" IsVisible="{Binding Selected.ConflictText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{Binding Selected.ConflictText}" TextWrapping="Wrap" />
-              <Button Content="Keep local values" Command="{Binding KeepLocalCommand}" />
-            </StackPanel>
-          </Border>
-          <Button Content="Discard local values, use start.gg" Command="{Binding FollowRemoteCommand}" IsVisible="{Binding Selected.HasLocal}" />
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="Toggle check-in" Command="{Binding ToggleCheckInCommand}" />
-            <TextBlock Text="{Binding Selected.CheckInText}" VerticalAlignment="Center" />
-          </StackPanel>
-
-          <TextBlock Text="Record payment" FontWeight="Bold" Margin="0,8,0,0" />
-          <ItemsControl ItemsSource="{Binding Selected.Events}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="g:PlayerEvent">
-                <Button Margin="0,0,0,2" CommandParameter="{Binding}" Command="{Binding $parent[Window].((g:MainViewModel)DataContext).FillEventCommand}">
-                  <TextBlock><Run Text="{Binding Name}" /><Run Text="{Binding Fee, StringFormat=' · {0:0.00}'}" /><Run Text="{Binding Paid, StringFormat=' · paid on start.gg: {0}', TargetNullValue=''}" /></TextBlock>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBox PlaceholderText="Amount" Text="{Binding PayAmount}" Width="100" />
-            <ComboBox ItemsSource="{Binding Methods}" SelectedItem="{Binding PayMethod}" Width="110" />
-            <Button Content="Record" Command="{Binding PayCommand}" />
-          </StackPanel>
-          <TextBox PlaceholderText="Payment note" Text="{Binding PayNote}" />
-
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
-            <TextBox PlaceholderText="Override owed" Text="{Binding OwedInput}" Width="140" />
-            <Button Content="Set owed" Command="{Binding SetOwedCommand}" />
-          </StackPanel>
-
-          <TextBox PlaceholderText="Note" Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" Margin="0,8,0,0" />
-          <Button Content="Save note" Command="{Binding SaveNoteCommand}" />
-
-          <TextBlock Text="Payments" FontWeight="Bold" Margin="0,8,0,0" />
-          <ItemsControl ItemsSource="{Binding Selected.Payments}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="g:Payment">
-                <DockPanel Margin="0,0,0,2">
-                  <Button DockPanel.Dock="Right" Content="Void" CommandParameter="{Binding}"
-                          IsVisible="{Binding $parent[Window].((g:MainViewModel)DataContext).IsAdmin}"
-                          Command="{Binding $parent[Window].((g:MainViewModel)DataContext).VoidPaymentCommand}" />
-                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </DockPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </ScrollViewer>
-
-      <ListBox ItemsSource="{Binding Players}" SelectedItem="{Binding Selected}">
-        <ListBox.Styles>
-          <Style Selector="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
-        </ListBox.Styles>
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="g:Player">
-            <Grid ColumnDefinitions="2*,3*,70,125,50" ToolTip.Tip="{Binding ConflictText}">
-              <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Column="1" Text="{Binding EventsText}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-              <TextBlock Grid.Column="2" Text="{Binding OwedText}" FontWeight="Bold" TextAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="{Binding CheckInText}" Margin="12,0,0,0" />
-              <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4">
-                <TextBlock Text="✎" IsVisible="{Binding HasLocal}" />
-                <TextBlock Text="⚠" Foreground="Orange" IsVisible="{Binding ConflictText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+              <ListBox Classes="seg tabs" DockPanel.Dock="Right" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Margin="12,0,0,0"
+                       BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="2">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+              </ListBox>
+              <TextBox PlaceholderText="Search by tag or name" Text="{Binding Search}" VerticalAlignment="Center" />
+            </DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="2*,2*,100,110,120" Margin="16,0,16,8">
+              <TextBlock Classes="label" Text="PLAYER" />
+              <TextBlock Classes="label" Grid.Column="1" Text="EVENTS" />
+              <TextBlock Classes="label" Grid.Column="2" Text="BALANCE" TextAlignment="Right" />
+              <TextBlock Classes="label" Grid.Column="3" Text="CHECK-IN" Margin="24,0,0,0" />
             </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+            <ListBox Classes="rows" ItemsSource="{Binding Players}" SelectedItem="{Binding Selected}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="g:Player">
+                  <Grid ColumnDefinitions="2*,2*,100,110,120">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <TextBlock Text="{Binding Display}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" Grid.Column="1" Text="{Binding EventsText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="money" Classes.owes="{Binding Owes}" Classes.paid="{Binding PaidUp}" Grid.Column="2" Text="{Binding OwedText}" TextAlignment="Right" />
+                    <TextBlock Classes.muted="{Binding !IsCheckedIn}" Grid.Column="3" Text="{Binding CheckInText}" Margin="24,0,0,0" />
+                    <TextBlock Classes="review" Grid.Column="4" Text="NEEDS REVIEW" TextAlignment="Right" VerticalAlignment="Center"
+                               IsVisible="{Binding NeedsReview}" ToolTip.Tip="{Binding ConflictText}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </DockPanel>
+      </Panel>
     </DockPanel>
   </Panel>
 </Window>
