@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gatekeeper</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --warn: #ffa50040; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px system-ui, sans-serif; }
+  input, select, button, textarea { font: inherit; padding: 6px 8px; }
+  input, textarea { min-width: 0; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .grow { flex: 1; }
+  .err { color: #d33; }
+  .warn { background: var(--warn); padding: 6px; border-radius: 4px; }
+  .dim { opacity: .7; }
+  #login { max-width: 280px; margin: 20vh auto; }
+  #app { height: 100vh; padding: 8px; }
+  #settings { border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
+  #main { display: flex; gap: 8px; min-height: 0; }
+  #list { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
+  #list div { display: grid; grid-template-columns: 2fr 3fr 70px 110px 40px; gap: 8px; padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  #list div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #list div.sel { background: #48f4; }
+  #list b { text-align: right; }
+  #detail { width: 340px; overflow: auto; }
+  #detail > * { flex-shrink: 0; }
+  h1, h2, h3 { margin: 0; }
+  @media (max-width: 760px) {
+    #status { flex-basis: 100%; order: 9; }
+    #list div { grid-template-columns: 1fr 60px 30px; }
+    #list div > :nth-child(2), #list div > :nth-child(4) { display: none; }
+    #detail { position: fixed; inset: 0; width: auto; padding: 8px; background: Canvas; }
+  }
+</style>
+</head>
+<body>
+<form id="login" class="col" hidden>
+  <h1>Gatekeeper</h1>
+  <input id="lName" placeholder="Name" autocomplete="username">
+  <input id="lPass" placeholder="Password" type="password" autocomplete="current-password">
+  <button>Log in</button>
+  <span id="lErr" class="err"></span>
+</form>
+
+<div id="app" class="col" hidden>
+  <div class="row">
+    <input id="search" placeholder="Search players" type="search">
+    <label><input id="owing" type="checkbox"> Owing only</label>
+    <button id="sync">Sync now</button>
+    <span id="status" class="grow"></span>
+    <span id="user"></span>
+    <button id="settingsBtn" hidden>Settings</button>
+    <button id="logout">Log out</button>
+  </div>
+
+  <div id="settings" class="col" hidden>
+    <div class="row"><input id="link" class="grow" placeholder="start.gg tournament link or short link"><button id="import">Import</button></div>
+    <div class="row">
+      <input id="token" class="grow" type="password" placeholder="start.gg developer API token">
+      <input id="cookie" class="grow" type="password" placeholder="start.gg admin Cookie header">
+      <button id="saveSettings">Save</button>
+    </div>
+    <div class="row">
+      <input id="uName" placeholder="New user name">
+      <input id="uPass" type="password" placeholder="Password">
+      <label><input id="uAdmin" type="checkbox"> Admin</label>
+      <button id="addUser">Add user / reset password</button>
+      <span id="users" class="row"></span>
+    </div>
+  </div>
+
+  <div id="main" class="grow">
+    <div id="list"></div>
+    <div id="detail" class="col" hidden>
+      <div class="row"><h2 id="dName" class="grow"></h2><button id="close">Close</button></div>
+      <span id="dReal"></span>
+      <h1 id="dOwed"></h1>
+      <span id="dBalance"></span>
+      <div id="dConflict" class="warn col"><span id="dConflictText"></span><button id="keep">Keep local values</button></div>
+      <button id="reset">Discard local values, use start.gg</button>
+      <div class="row"><button id="checkin">Toggle check-in</button><span id="dCheckin"></span></div>
+
+      <h3>Record payment</h3>
+      <div id="dEvents" class="col"></div>
+      <div class="row">
+        <input id="amount" placeholder="Amount" inputmode="decimal" style="width:100px">
+        <select id="method"><option>Cash<option>Card<option>Venmo<option>PayPal<option>Zelle<option>Other</select>
+        <button id="pay">Record</button>
+      </div>
+      <input id="payNote" placeholder="Payment note">
+
+      <div class="row"><input id="owedInput" placeholder="Override owed" inputmode="decimal" style="width:140px"><button id="setOwed">Set owed</button></div>
+
+      <textarea id="note" placeholder="Note" rows="3"></textarea>
+      <button id="saveNote">Save note</button>
+
+      <h3>Payments</h3>
+      <div id="dPayments" class="col"></div>
+    </div>
+  </div>
+  <div id="summary"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+// Builds an element; children are strings (as text, never HTML: gamer tags come from start.gg) or nodes
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const money = n => n.toFixed(2);
+let S, isAdmin, selId = null;
+
+async function api(method, url, body) {
+  const r = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401 && url !== 'login') { showLogin(); throw new Error('Logged out'); }
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || 'Request failed (' + r.status + ')');
+  return text ? JSON.parse(text) : null;
+}
+// Runs an action, shows its error if it fails, then reloads
+const act = fn => async () => { try { await fn(); } catch (e) { if (e.message !== 'Logged out') alert(e.message); } await load().catch(() => {}); };
+const selected = () => S?.players.find(p => p.id === selId);
+const edit = (method, path, body) => api(method, `players/${selId}/${path}`, body);
+
+function showLogin() { $('login').hidden = false; $('app').hidden = true; S = null; }
+
+async function load() {
+  const r = await api('GET', 'state');
+  ({ state: S, isAdmin } = r);
+  $('login').hidden = true; $('app').hidden = false;
+  $('user').textContent = r.user;
+  $('settingsBtn').hidden = !isAdmin;
+  if (isAdmin && !$('settings').hidden) loadAdmin();
+  render();
+}
+
+async function loadAdmin() {
+  const [s, users] = await Promise.all([api('GET', 'settings'), api('GET', 'users')]);
+  $('token').placeholder = 'start.gg developer API token' + (s.hasToken ? ' (set)' : '');
+  $('cookie').placeholder = 'start.gg admin Cookie header' + (s.hasCookie ? ' (set)' : '');
+  $('users').replaceChildren(...users.map(u => el('button', { title: 'Delete user', onclick: act(() => confirm(`Delete ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, '✕ ' + u.name)));
+}
+
+function render() {
+  const all = S.players, q = $('search').value.trim().toLowerCase();
+  $('status').textContent = !S.slug ? 'No tournament imported'
+    : `${S.name} · synced ${S.lastSync ? new Date(S.lastSync).toLocaleTimeString() : 'never'}` + (S.error ? ` · ⚠ ${S.error}` : '');
+  $('summary').textContent = `${all.length} players · ${all.filter(p => p.isCheckedIn).length} checked in · `
+    + `${all.filter(p => p.owed > 0).length} owing ${money(all.reduce((t, p) => t + Math.max(p.owed, 0), 0))} · `
+    + `collected ${money(all.reduce((t, p) => t + p.payments.reduce((a, x) => a + x.amount, 0), 0))}`;
+  $('list').replaceChildren(...all
+    .filter(p => (!$('owing').checked || p.owed > 0) && `${p.tag} ${p.prefix} ${p.name}`.toLowerCase().includes(q))
+    .map(p => el('div', { className: p.id === selId ? 'sel' : '', title: p.conflictText, onclick: () => select(p.id) },
+      el('span', {}, p.display), el('span', { className: 'dim' }, p.eventsText), el('b', {}, p.owedText),
+      el('span', {}, p.checkInText), el('span', {}, (p.hasLocal ? '✎ ' : '') + (p.conflictText ? '⚠' : '')))));
+
+  // Only text is refreshed here, so a sync never wipes what someone is typing in the inputs
+  const p = selected();
+  $('detail').hidden = !p;
+  if (!p) return;
+  $('dName').textContent = p.display;
+  $('dReal').textContent = p.name;
+  $('dOwed').textContent = 'Owes ' + p.owedText;
+  $('dBalance').textContent = 'start.gg balance: ' + (p.balance == null ? 'unknown' : money(p.balance));
+  $('dConflict').hidden = !p.conflictText;
+  $('dConflictText').textContent = p.conflictText;
+  $('reset').hidden = !p.hasLocal;
+  $('dCheckin').textContent = p.checkInText;
+  $('dEvents').replaceChildren(...p.events.map(e => el('button', { onclick: () => { $('amount').value = money(e.fee); $('payNote').value = e.name; } },
+    `${e.name} · ${money(e.fee)}` + (e.paid == null ? '' : ` · paid on start.gg: ${e.paid ? 'yes' : 'no'}`))));
+  $('dPayments').replaceChildren(...p.payments.map(x => el('div', { className: 'row' }, el('span', { className: 'grow' }, x.text),
+    ...(isAdmin ? [el('button', { onclick: act(() => confirm('Void this payment?') && edit('DELETE', 'payments/' + x.id)) }, 'Void')] : []))));
+}
+
+function select(id) {
+  selId = id;
+  const p = selected();
+  if (p) { $('amount').value = money(Math.max(p.owed, 0)); $('payNote').value = $('owedInput').value = ''; $('note').value = p.note; }
+  render();
+}
+
+const number = id => { const n = parseFloat($(id).value); if (isNaN(n)) throw new Error('Enter an amount'); return n; };
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('POST', 'login', { name: $('lName').value, password: $('lPass').value }); $('lPass').value = $('lErr').textContent = ''; await load(); }
+  catch { $('lErr').textContent = 'Wrong name or password'; }
+};
+$('logout').onclick = () => api('POST', 'logout').then(showLogin);
+$('search').oninput = $('owing').onchange = render;
+$('close').onclick = () => select(null);
+$('settingsBtn').onclick = () => { $('settings').hidden = !$('settings').hidden; if (!$('settings').hidden) loadAdmin(); };
+$('sync').onclick = act(() => api('POST', 'sync'));
+$('import').onclick = act(() => (!S.slug || confirm('Importing a different tournament backs up, then clears, the current players and payments. Continue?'))
+  && api('POST', 'import', { value: $('link').value }));
+$('saveSettings').onclick = act(async () => {
+  await api('PUT', 'settings', { token: $('token').value || null, cookie: $('cookie').value || null });
+  $('token').value = $('cookie').value = '';
+  await api('POST', 'sync');
+});
+$('addUser').onclick = act(async () => {
+  await api('POST', 'users', { name: $('uName').value, password: $('uPass').value, isAdmin: $('uAdmin').checked });
+  $('uName').value = $('uPass').value = ''; $('uAdmin').checked = false;
+});
+$('pay').onclick = act(async () => {
+  await edit('POST', 'pay', { amount: number('amount'), method: $('method').value, note: $('payNote').value });
+  await load(); select(selId);
+});
+$('setOwed').onclick = act(async () => { await edit('PUT', 'owed', { value: number('owedInput') }); $('owedInput').value = ''; });
+$('checkin').onclick = act(() => edit('PUT', 'checkin', { value: !selected().isCheckedIn }));
+$('saveNote').onclick = act(() => edit('PUT', 'note', { value: $('note').value }));
+$('keep').onclick = act(() => edit('POST', 'keep'));
+$('reset').onclick = act(() => edit('POST', 'reset'));
+
+load().catch(showLogin);
+setInterval(() => S && load().catch(() => {}), 5000);
+</script>
+</body>
+</html>

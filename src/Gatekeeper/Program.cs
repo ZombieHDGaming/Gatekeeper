@@ -1,0 +1,52 @@
+using Avalonia;
+using Gatekeeper;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Gatekeeper;
+
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        // The web server (API + browser UI) and the 30 second sync run in-process; the desktop window uses the same Gate.
+        // --headless runs the server alone. GATEKEEPER_DATA and GATEKEEPER_URL override where data lives and what to listen on.
+        var dir = Environment.GetEnvironmentVariable("GATEKEEPER_DATA")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gatekeeper");
+        Directory.CreateDirectory(dir);
+
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("GATEKEEPER_URL") ?? "http://0.0.0.0:5080");
+        builder.Services.AddDbContextFactory<Db>(o => o.UseSqlite($"Data Source={Path.Combine(dir, "gatekeeper.db")}"));
+        builder.Services.AddSingleton(new StartGg(new HttpClient()));
+        builder.Services.AddSingleton<Gate>();
+        builder.Services.AddHostedService<SyncWorker>();
+        builder.Services.AddAuthorization();
+        builder.Services.AddAuthentication("Cookies").AddCookie(o =>
+        {
+            o.Cookie.SameSite = SameSiteMode.Strict;
+            o.ExpireTimeSpan = TimeSpan.FromHours(12);
+            o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+            o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+        });
+
+        var app = builder.Build();
+        using (var db = app.Services.GetRequiredService<IDbContextFactory<Db>>().CreateDbContext()) db.Database.EnsureCreated();
+        Api.Map(app);
+        app.Start();
+
+        if (args.Contains("--headless")) app.WaitForShutdown();
+        else
+        {
+            AppBuilder.Configure(() => new App(app.Services.GetRequiredService<Gate>())).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+            app.StopAsync().Wait();
+        }
+    }
+}

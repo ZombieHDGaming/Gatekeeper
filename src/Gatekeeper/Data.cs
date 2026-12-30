@@ -1,0 +1,137 @@
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace Gatekeeper;
+
+public class User
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    [JsonIgnore] public string Hash { get; set; } = "";
+    public bool IsAdmin { get; set; }
+}
+
+/// <summary>Single row: start.gg credentials and the one tournament being tracked.</summary>
+public class Config
+{
+    public int Id { get; set; }
+    public string Token { get; set; } = "";
+    public string Cookie { get; set; } = "";
+    public long? TournamentId { get; set; }
+    public string Name { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public DateTimeOffset? LastSync { get; set; }
+    public string Error { get; set; } = "";
+}
+
+public record PlayerEvent(long Id, string Name, decimal Fee, bool? Paid);
+
+public class Payment
+{
+    public int Id { get; set; }
+    public long PlayerId { get; set; }
+    public decimal Amount { get; set; }
+    public string Method { get; set; } = "";
+    public string Note { get; set; } = "";
+    public string By { get; set; } = "";
+    public DateTimeOffset At { get; set; }
+    [NotMapped] public string Text => $"{At.ToLocalTime():g} · {Amount:0.00} {Method} · {By}" + (Note == "" ? "" : " · " + Note);
+}
+
+/// <summary>
+/// A start.gg participant. Balance/CheckedIn mirror start.gg and are the only money/check-in fields a sync
+/// writes; Local* hold staff edits and win while set. *Seen is the start.gg value when the edit was made,
+/// so a later change on start.gg shows up as a conflict instead of overwriting.
+/// </summary>
+public class Player
+{
+    public long Id { get; set; }
+    public string Tag { get; set; } = "";
+    public string Prefix { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<PlayerEvent> Events { get; set; } = [];
+    public bool Removed { get; set; }
+    public string Note { get; set; } = "";
+    public decimal? Balance { get; set; }
+    public decimal? LocalOwed { get; set; }
+    public decimal? BalanceSeen { get; set; }
+    public bool CheckedIn { get; set; }
+    public bool? LocalCheckedIn { get; set; }
+    public bool CheckedInSeen { get; set; }
+    public List<Payment> Payments { get; set; } = [];
+
+    [NotMapped] public decimal Owed => LocalOwed ?? Balance ?? 0;
+    [NotMapped] public bool IsCheckedIn => LocalCheckedIn ?? CheckedIn;
+    [NotMapped] public bool OwedConflict => LocalOwed != null && Balance != BalanceSeen;
+    [NotMapped] public bool CheckInConflict => LocalCheckedIn != null && CheckedIn != CheckedInSeen;
+    [NotMapped] public bool HasLocal => LocalOwed != null || LocalCheckedIn != null;
+    [NotMapped] public string CheckInText => IsCheckedIn ? "Checked in" : "Not checked in";
+    [NotMapped] public string Display => (Prefix == "" ? Tag : $"{Prefix} | {Tag}") + (Removed ? " (removed on start.gg)" : "");
+    [NotMapped] public string EventsText => string.Join(", ", Events.Select(e => e.Name + (e.Paid == true ? " ✓" : "")));
+    [NotMapped] public string OwedText => LocalOwed == null && Balance == null ? "—" : Owed.ToString("0.00");
+    [NotMapped] public string ConflictText => string.Join("; ", new[] {
+        OwedConflict ? $"start.gg now says {Balance:0.00} owed" : null,
+        CheckInConflict ? $"start.gg now says {(CheckedIn ? "checked in" : "not checked in")}" : null }.OfType<string>());
+
+    /// <summary>null = follow start.gg again.</summary>
+    public void SetOwed(decimal? value)
+    {
+        if (LocalOwed == null) BalanceSeen = Balance;
+        LocalOwed = value == Balance ? null : value;
+    }
+
+    public void SetCheckIn(bool? value)
+    {
+        if (LocalCheckedIn == null) CheckedInSeen = CheckedIn;
+        LocalCheckedIn = value == CheckedIn ? null : value;
+    }
+
+    public void Pay(decimal amount, string method, string note, string by)
+    {
+        if (amount == 0) throw new ArgumentException("Amount can't be zero");
+        Payments.Add(new() { Amount = amount, Method = method, Note = note, By = by, At = DateTimeOffset.UtcNow });
+        SetOwed(Owed - amount);
+    }
+
+    public void Void(int paymentId)
+    {
+        var pay = Payments.First(x => x.Id == paymentId);
+        Payments.Remove(pay);
+        SetOwed(Owed + pay.Amount);
+    }
+
+    /// <summary>Drop the local owed and check-in values; the payment history stays.</summary>
+    public void FollowRemote() => (LocalOwed, LocalCheckedIn) = (null, null);
+
+    /// <summary>Dismiss conflicts, keeping the local values.</summary>
+    public void KeepLocal() => (BalanceSeen, CheckedInSeen) = (Balance, CheckedIn);
+
+    /// <summary>Apply start.gg's values. Local edits are untouched unless start.gg now agrees with them.</summary>
+    public void Merge(Remote r)
+    {
+        (Tag, Prefix, Name, Events, CheckedIn, Removed) = (r.Tag, r.Prefix, r.Name, r.Events, r.CheckedIn, false);
+        Balance = r.Balance ?? Balance;
+        if (LocalOwed == Balance) LocalOwed = null;
+        if (LocalCheckedIn == CheckedIn) LocalCheckedIn = null;
+    }
+}
+
+public class Db(DbContextOptions<Db> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Config> Config => Set<Config>();
+    public DbSet<Player> Players => Set<Player>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Player>().Property(p => p.Id).ValueGeneratedNever();
+        b.Entity<Player>().Property(p => p.Events).HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+            s => JsonSerializer.Deserialize<List<PlayerEvent>>(s, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<PlayerEvent>>((a, b) => a!.SequenceEqual(b!), v => v.Count, v => v.ToList()));
+    }
+}
