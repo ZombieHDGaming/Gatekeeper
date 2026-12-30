@@ -1,4 +1,5 @@
-# Tests, then builds a self-contained zip per platform. Used by the release and nightly workflows.
+# Tests, then builds the installer and update package for one platform per job.
+# Used by CI (to prove packaging works), and by the release and nightly workflows (which publish the files).
 name: Package
 
 on:
@@ -10,21 +11,26 @@ on:
 
 jobs:
   package:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, exe: Gatekeeper.exe }
+          - { os: ubuntu-latest, rid: linux-x64, exe: Gatekeeper }
+          - { os: macos-latest, rid: osx-arm64, exe: Gatekeeper }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - run: dotnet test
-      - name: Publish
-        run: |
-          for rid in win-x64 linux-x64 osx-arm64; do
-            dotnet publish src/Gatekeeper -c Release -r $rid --self-contained -p:Version=${{ inputs.version }} -p:DebugType=none -o out/Gatekeeper
-            (cd out && zip -qr ../Gatekeeper-${{ inputs.version }}-$rid.zip Gatekeeper && rm -r Gatekeeper)
-          done
+      - run: dotnet publish src/Gatekeeper -c Release -r ${{ matrix.rid }} --self-contained -p:Version=${{ inputs.version }} -o publish
+      # The vpk version must match the Velopack package in Gatekeeper.csproj
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - run: vpk pack --packId ZombieHDGaming.Gatekeeper --packTitle Gatekeeper --packVersion ${{ inputs.version }} --packDir publish --mainExe ${{ matrix.exe }} --runtime ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
-          name: packages
-          path: Gatekeeper-*.zip
+          name: packages-${{ matrix.rid }}
+          path: Releases/*
           if-no-files-found: error

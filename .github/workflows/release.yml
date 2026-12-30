@@ -1,4 +1,4 @@
-# Pushing a tag like v1.2.0 builds the app and publishes a GitHub release with a zip per platform.
+# Pushing a tag like v1.2.0 builds the app and publishes a GitHub release with an installer and update package per platform.
 name: Release
 
 on:
@@ -28,7 +28,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
-      - run: gh release create "$GITHUB_REF_NAME" Gatekeeper-*.zip --repo "$GITHUB_REPOSITORY" --title "Gatekeeper $GITHUB_REF_NAME" --generate-notes
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --title "Gatekeeper $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

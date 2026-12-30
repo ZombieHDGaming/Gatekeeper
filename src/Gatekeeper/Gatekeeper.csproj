@@ -17,5 +17,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
     <EmbeddedResource Include="index.html" LogicalName="index.html" />
     <InternalsVisibleTo Include="Gatekeeper.Tests" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 </Project>

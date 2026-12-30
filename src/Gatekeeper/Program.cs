@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Velopack;
 
 namespace Gatekeeper;
 
@@ -14,6 +15,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        VelopackApp.Build().Run(); // lets the installer and updater run their install, update and uninstall steps
+
         // The web server (API + browser UI) and the 30 second sync run in-process; the desktop window uses the same Gate.
         // --headless runs the server alone. GATEKEEPER_DATA and GATEKEEPER_URL override where data lives and what to listen on.
         var dir = Environment.GetEnvironmentVariable("GATEKEEPER_DATA")

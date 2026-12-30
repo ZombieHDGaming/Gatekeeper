@@ -6,6 +6,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Velopack;
+using Velopack.Sources;
 
 namespace Gatekeeper;
 
@@ -15,6 +17,9 @@ public partial class MainViewModel : ObservableObject
     long? _selectedId;   // survives the list being replaced on refresh
     bool _confirmReplace, _signedOut;
     DateTime _lastActivity = DateTime.UtcNow;
+    readonly UpdateManager _updates = new(new GithubSource("https://github.com/ZombieHDGaming/Gatekeeper", null, false));
+    UpdateInfo? _update;
+    [ObservableProperty] string _updateText = "";
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LoggedIn), nameof(IsAdmin))] User? _user;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players), nameof(Status), nameof(Warning), nameof(Stats), nameof(SignedIn), nameof(Account))] State? _state;
@@ -39,6 +44,9 @@ public partial class MainViewModel : ObservableObject
         _gate = gate;
         gate.Changed += () => Dispatcher.UIThread.Post(() => _ = Refresh());
         _ = Lock();
+        // Looks for a newer release now and every hour; only an installed copy can update itself
+        if (_updates.IsInstalled) DispatcherTimer.Run(() => { _ = FindUpdate(); return true; }, TimeSpan.FromHours(1), DispatcherPriority.Background);
+        _ = FindUpdate();
         // Idle check: anything the user does in the window calls Touch()
         DispatcherTimer.Run(() =>
         {
@@ -46,6 +54,20 @@ public partial class MainViewModel : ObservableObject
             return true;
         }, TimeSpan.FromSeconds(1));
     }
+
+    /// <summary>Downloads a newer release in the background; it is only installed when the button is pressed.</summary>
+    async Task FindUpdate()
+    {
+        try
+        {
+            if (!_updates.IsInstalled || await _updates.CheckForUpdatesAsync() is not { } update) return;
+            await _updates.DownloadUpdatesAsync(update);
+            (_update, UpdateText) = (update, $"Restart to update to {update.TargetFullRelease.Version}");
+        }
+        catch { /* offline, or no release yet: try again next time */ }
+    }
+
+    [RelayCommand] void Update() => _updates.ApplyUpdatesAndRestart(_update);
 
     public void Touch() => _lastActivity = DateTime.UtcNow;
     public string[] Keys { get; } = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "⌫"];

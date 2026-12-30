@@ -37,8 +37,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
       - run: |
           gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create nightly Gatekeeper-*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+          gh release create nightly packages/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Nightly ${{ needs.check.outputs.version }}" --notes "Automated build of main at $GITHUB_SHA. Not a tested release."
