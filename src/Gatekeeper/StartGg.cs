@@ -49,13 +49,13 @@ public class StartGg(HttpClient http)
         // The internal API is always asked (it has the fees even without a cookie); with a token the public API runs alongside it
         var site = All(Internal, slug, Base + " " + Money, 500, "Cookie", cookie);
         var t = token == "" ? await site : await All(Public, slug, Base, 100, "Authorization", "Bearer " + token);
-        var warning = cookie == "" ? "No start.gg session cookie set: amounts owed aren't being pulled" : "";
+        var warning = cookie == "" ? "No Start.GG session cookie set: amounts owed aren't being pulled" : "";
         var money = new Dictionary<long, Node>();
         try
         {
             money = (await site).Participants!.Nodes!.ToDictionary(n => n.Id);
             if (cookie != "" && money.Values.All(n => n.Balance == null))
-                warning = "start.gg returned no balances: the session cookie has expired or isn't a tournament admin's";
+                warning = "Start.GG returned no balances: the session cookie has expired or isn't a tournament admin's";
         }
         catch (Exception e) { warning = "Fees and balances not updated: " + e.Message; }
 
@@ -77,7 +77,7 @@ public class StartGg(HttpClient http)
         for (var page = 1; all == null || page <= all.Participants!.PageInfo.TotalPages; page++)
         {
             var t = (await Post(url, new { query, variables = new { slug, page } }, header, auth)).Tournament
-                ?? throw new Exception("Tournament not found on start.gg");
+                ?? throw new Exception("Tournament not found on Start.GG");
             t = t with { Participants = new(t.Participants?.PageInfo ?? new(0), t.Participants?.Nodes ?? []) };
             if (all == null) all = t; else all.Participants!.Nodes!.AddRange(t.Participants!.Nodes!);
         }
@@ -87,7 +87,7 @@ public class StartGg(HttpClient http)
     /// <summary>The account a site session cookie is signed in to, or null if it isn't signed in.</summary>
     public async Task<string?> WhoAmI(string cookie) =>
         (await Post(Internal, new { query = "{currentUser{name player{gamerTag}}}" }, "Cookie", cookie)).CurrentUser is { } me
-            ? me.Player?.GamerTag ?? me.Name ?? "start.gg user" : null;
+            ? me.Player?.GamerTag ?? me.Name ?? "Start.GG user" : null;
 
     async Task<Data> Post(string url, object body, string header, string auth)
     {
@@ -98,6 +98,6 @@ public class StartGg(HttpClient http)
         using var res = await http.SendAsync(req);
         Resp? r = null;
         try { r = JsonSerializer.Deserialize<Resp>(await res.Content.ReadAsStringAsync(), Json); } catch (JsonException) { }
-        return r?.Data ?? throw new Exception(r?.Errors?.FirstOrDefault()?.Message ?? r?.Message ?? $"start.gg returned HTTP {(int)res.StatusCode}");
+        return r?.Data ?? throw new Exception(r?.Errors?.FirstOrDefault()?.Message ?? r?.Message ?? $"Start.GG returned HTTP {(int)res.StatusCode}");
     }
 }

@@ -1,7 +1,7 @@
 # Gatekeeper
 
-Desk tool for start.gg tournaments: imports every participant with their events and what they owe, lets staff
-record payments and check-ins, and re-syncs from start.gg every 30 seconds without touching local changes.
+Desk tool for Start.GG tournaments: imports every participant with their events and what they owe, lets staff
+record payments and check-ins, and re-syncs from Start.GG every 30 seconds without touching local changes.
 
 A native desktop app (Avalonia, .NET 10) that also serves the same UI to browsers on the network at
 `http://<this-machine>:5080`.
@@ -18,13 +18,13 @@ The first launch asks for an admin name and a 4 to 8 digit PIN. After that, sign
 entering your PIN, which identifies you, so every PIN is unique; five wrong PINs in a row lock sign-in from that
 device for a minute. Then, under **Settings**:
 
-1. Press **Sign in to start.gg** and log in as a tournament admin in the window that opens. Balances and per-event
-   paid flags only exist on start.gg's internal site API and are admin-only; Gatekeeper reads the session from that
-   window once start.gg confirms it is signed in, then closes it. When the session expires the status line says
+1. Press **Sign in to Start.GG** and log in as a tournament admin in the window that opens. Balances and per-event
+   paid flags only exist on Start.GG's internal site API and are admin-only; Gatekeeper reads the session from that
+   window once Start.GG confirms it is signed in, then closes it. When the session expires the status line says
    balances have stopped coming through: sign in again. The window uses the system web view (WebView2 on Windows,
    WKWebView on macOS, WebKitGTK 4.1 on Linux).
 
-   Optionally also save a **developer API token** (start.gg > Developer Settings); names, events and check-in then
+   Optionally also save a **developer API token** (Start.GG > Developer Settings); names, events and check-in then
    come from the public API. With neither, players, events and entry fees still import, but amounts owed don't.
 2. Paste a tournament link, slug or short link (`start.gg/xyz`) and **Import**. One tournament is tracked at a time;
    importing another first copies the database to `gatekeeper.<slug>-<timestamp>.db`.
@@ -35,19 +35,19 @@ void payments, and manage users and credentials.
 
 ## Local changes win
 
-start.gg's balance and check-in are stored separately from local values, and a sync only writes the former.
+Start.GG's balance and check-in are stored separately from local values, and a sync only writes the former.
 
 - Recording a payment, or overriding the amount owed or check-in, sets a local value (✎) that is shown from then on.
-- If start.gg later changes that value, the row is flagged (⚠) with what start.gg now says; choose to keep the local
+- If Start.GG later changes that value, the row is flagged (⚠) with what Start.GG now says; choose to keep the local
   value or discard it.
-- Once start.gg agrees with a local value, the local value is dropped and the player follows start.gg again.
+- Once Start.GG agrees with a local value, the local value is dropped and the player follows Start.GG again.
 - Payments are a ledger (amount, method, note, who, when) and are never changed by a sync.
 
-Nothing is written back to start.gg.
+Nothing is written back to Start.GG.
 
 ## Notes
 
 - Data is in the user's local app data folder under `Gatekeeper/` (`GATEKEEPER_DATA` overrides it);
-  `GATEKEEPER_URL` overrides the listen address. The start.gg token and session are stored there unencrypted.
+  `GATEKEEPER_URL` overrides the listen address. The Start.GG token and session are stored there unencrypted.
 - The web UI is plain HTTP, meant for a trusted local network.
 - The database is created on first run without migrations: after changing `Data.cs`, delete it or add migrations.

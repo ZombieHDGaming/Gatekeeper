@@ -51,8 +51,8 @@
               <StackPanel Spacing="10">
                 <TextBlock Classes="label" Text="START.GG ACCOUNT" />
                 <TextBlock Text="{Binding Account}" TextWrapping="Wrap" />
-                <Button Classes="primary" Content="Sign in to start.gg" Command="{Binding SignInCommand}" IsVisible="{Binding !SignedIn}" HorizontalAlignment="Left" />
-                <Button Content="Sign out of start.gg" Command="{Binding SignOutCommand}" IsVisible="{Binding SignedIn}" HorizontalAlignment="Left" />
+                <Button Classes="primary" Content="Sign in to Start.GG" Command="{Binding SignInCommand}" IsVisible="{Binding !SignedIn}" HorizontalAlignment="Left" />
+                <Button Content="Sign out of Start.GG" Command="{Binding SignOutCommand}" IsVisible="{Binding SignedIn}" HorizontalAlignment="Left" />
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveSettingsCommand}" Margin="8,0,0,0" />
                   <TextBox PlaceholderText="Developer API token (optional)" PasswordChar="•" Text="{Binding Token}" />
@@ -64,7 +64,7 @@
                 <TextBlock Classes="label" Text="TOURNAMENT" />
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Content="Import" Command="{Binding ImportCommand}" Margin="8,0,0,0" />
-                  <TextBox PlaceholderText="start.gg tournament link or short link" Text="{Binding Link}" />
+                  <TextBox PlaceholderText="Start.GG tournament link or short link" Text="{Binding Link}" />
                 </DockPanel>
               </StackPanel>
             </Border>
@@ -143,7 +143,7 @@
                   <TextBlock Text="{Binding Selected.ConflictText}" TextWrapping="Wrap" />
                   <UniformGrid Rows="1">
                     <Button Content="Keep ours" Command="{Binding KeepLocalCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" />
-                    <Button Content="Use start.gg" Command="{Binding FollowRemoteCommand}" HorizontalAlignment="Stretch" Margin="4,0,0,0" />
+                    <Button Content="Use Start.GG" Command="{Binding FollowRemoteCommand}" HorizontalAlignment="Stretch" Margin="4,0,0,0" />
                   </UniformGrid>
                 </StackPanel>
 
@@ -164,7 +164,7 @@
                   <Button DockPanel.Dock="Right" Content="Set balance" Command="{Binding SetOwedCommand}" Margin="8,0,0,0" />
                   <TextBox Classes="money" PlaceholderText="New balance" Text="{Binding OwedInput}" />
                 </DockPanel>
-                <Button Content="Reset to start.gg values" Command="{Binding FollowRemoteCommand}" IsVisible="{Binding Selected.HasLocal}" HorizontalAlignment="Stretch" />
+                <Button Content="Reset to Start.GG values" Command="{Binding FollowRemoteCommand}" IsVisible="{Binding Selected.HasLocal}" HorizontalAlignment="Stretch" />
 
                 <TextBlock Classes="label" Text="NOTE" Margin="0,16,0,0" />
                 <DockPanel>

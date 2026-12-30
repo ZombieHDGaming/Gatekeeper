@@ -99,9 +99,9 @@
   <div id="settings" hidden>
     <h1>Settings</h1>
     <section class="col">
-      <span class="label">start.gg account</span>
+      <span class="label">Start.GG account</span>
       <span id="account"></span>
-      <span class="muted">Sign in to start.gg from the Gatekeeper desktop app. A developer API token or an admin Cookie header can be saved here instead.</span>
+      <span class="muted">Sign in to Start.GG from the Gatekeeper desktop app. A developer API token or an admin Cookie header can be saved here instead.</span>
       <div class="row"><input id="token" type="password" aria-label="Developer API token"><input id="cookie" type="password" aria-label="Admin Cookie header"><button id="saveSettings">Save</button></div>
     </section>
     <section class="col">
@@ -112,7 +112,7 @@
     </section>
     <section class="col">
       <span class="label">Tournament</span>
-      <div class="row"><input id="link" placeholder="start.gg tournament link or short link" aria-label="Tournament link"><button id="import">Import</button></div>
+      <div class="row"><input id="link" placeholder="Start.GG tournament link or short link" aria-label="Tournament link"><button id="import">Import</button></div>
     </section>
     <section class="col">
       <span class="label">Team</span>
@@ -145,7 +145,7 @@
       <div id="dReview" class="col">
         <span class="review">NEEDS REVIEW</span>
         <span id="dConflict"></span>
-        <div class="row half"><button id="keep">Keep ours</button><button id="useRemote">Use start.gg</button></div>
+        <div class="row half"><button id="keep">Keep ours</button><button id="useRemote">Use Start.GG</button></div>
       </div>
 
       <span class="label">Payment</span>
@@ -157,7 +157,7 @@
 
       <span class="label">Adjust</span>
       <div class="row"><input id="owedInput" class="money" placeholder="New balance" aria-label="New balance" inputmode="decimal"><button id="setOwed">Set balance</button></div>
-      <button id="reset">Reset to start.gg values</button>
+      <button id="reset">Reset to Start.GG values</button>
 
       <span class="label">Note</span>
       <div class="row" style="align-items: flex-start"><textarea id="note" placeholder="For other staff" aria-label="Note" rows="2"></textarea><button id="saveNote">Save</button></div>
@@ -170,7 +170,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-// Builds an element; children are strings (as text, never HTML: gamer tags come from start.gg) or nodes
+// Builds an element; children are strings (as text, never HTML: gamer tags come from Start.GG) or nodes
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';

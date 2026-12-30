@@ -18,7 +18,7 @@ public static class Api
 
     public static void Map(WebApplication app)
     {
-        // Failures (bad link, start.gg errors, validation) reach the browser as plain text
+        // Failures (bad link, Start.GG errors, validation) reach the browser as plain text
         app.UseExceptionHandler(e => e.Run(async c =>
         {
             c.Response.StatusCode = 400;

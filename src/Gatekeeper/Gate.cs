@@ -43,7 +43,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
     });
 
     /// <summary>
-    /// Pulls from start.gg. With a link, imports that tournament: a different one from the current replaces it,
+    /// Pulls from Start.GG. With a link, imports that tournament: a different one from the current replaces it,
     /// after the database is copied to a backup file next to it. Errors are stored for display and rethrown.
     /// </summary>
     public async Task Sync(string? link = null)
@@ -128,7 +128,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
 
     public Task<Config> Settings() => Run(Cfg);
 
-    /// <summary>null leaves a value unchanged. A cookie set here replaces a start.gg sign-in.</summary>
+    /// <summary>null leaves a value unchanged. A cookie set here replaces a Start.GG sign-in.</summary>
     public Task SaveSettings(string? token, string? cookie, string account = "") => Run(async db =>
     {
         var c = await Cfg(db);
@@ -143,7 +143,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
         return 0;
     });
 
-    /// <summary>Stores the cookie if start.gg says it's a signed-in session, and returns the account's name.</summary>
+    /// <summary>Stores the cookie if Start.GG says it's a signed-in session, and returns the account's name.</summary>
     public async Task<string?> SignIn(string cookie)
     {
         if (await gg.WhoAmI(cookie) is not { } account) return null;

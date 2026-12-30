@@ -14,7 +14,7 @@ public class User
     public bool IsAdmin { get; set; }
 }
 
-/// <summary>Single row: start.gg credentials and the one tournament being tracked.</summary>
+/// <summary>Single row: Start.GG credentials and the one tournament being tracked.</summary>
 public class Config
 {
     public int Id { get; set; }
@@ -48,9 +48,9 @@ public class Payment
 }
 
 /// <summary>
-/// A start.gg participant. Balance/CheckedIn mirror start.gg and are the only money/check-in fields a sync
-/// writes; Local* hold staff edits and win while set. *Seen is the start.gg value when the edit was made,
-/// so a later change on start.gg shows up as a conflict instead of overwriting.
+/// A Start.GG participant. Balance/CheckedIn mirror Start.GG and are the only money/check-in fields a sync
+/// writes; Local* hold staff edits and win while set. *Seen is the Start.GG value when the edit was made,
+/// so a later change on Start.GG shows up as a conflict instead of overwriting.
 /// </summary>
 public class Player
 {
@@ -79,17 +79,17 @@ public class Player
     [NotMapped] public bool NeedsReview => OwedConflict || CheckInConflict;
     [NotMapped] public string CheckInText => IsCheckedIn ? "Checked in" : "Not arrived";
     [NotMapped] public string CheckInAction => IsCheckedIn ? "Undo check-in" : "Check in";
-    [NotMapped] public string Display => (Prefix == "" ? Tag : $"{Prefix} | {Tag}") + (Removed ? " (removed on start.gg)" : "");
+    [NotMapped] public string Display => (Prefix == "" ? Tag : $"{Prefix} | {Tag}") + (Removed ? " (removed on Start.GG)" : "");
     [NotMapped] public string EventsText => string.Join(" · ", Events.Select(e => e.Name));
-    /// <summary>What is owed; once paid up, what was paid (or the entry fees, if it was paid on start.gg), for reference.</summary>
+    /// <summary>What is owed; once paid up, what was paid (or the entry fees, if it was paid on Start.GG), for reference.</summary>
     [NotMapped] public string OwedText => !Owes && !PaidUp ? "—"
         : (Owes ? Owed : Payments.Sum(x => x.Amount) is > 0 and var paid ? paid : Events.Sum(e => e.Fee)).ToString("$0.00");
     [NotMapped] public string BalanceLabel => Owes ? "OWES" : PaidUp ? "PAID" : "BALANCE";
     [NotMapped] public string ConflictText => string.Join(". ", new[] {
-        OwedConflict ? $"start.gg now says {Balance:$0.00} owed" : null,
-        CheckInConflict ? $"start.gg now says {(CheckedIn ? "checked in" : "not checked in")}" : null }.OfType<string>());
+        OwedConflict ? $"Start.GG now says {Balance:$0.00} owed" : null,
+        CheckInConflict ? $"Start.GG now says {(CheckedIn ? "checked in" : "not checked in")}" : null }.OfType<string>());
 
-    /// <summary>null = follow start.gg again.</summary>
+    /// <summary>null = follow Start.GG again.</summary>
     public void SetOwed(decimal? value)
     {
         if (LocalOwed == null) BalanceSeen = Balance;
@@ -122,7 +122,7 @@ public class Player
     /// <summary>Dismiss conflicts, keeping the local values.</summary>
     public void KeepLocal() => (BalanceSeen, CheckedInSeen) = (Balance, CheckedIn);
 
-    /// <summary>Apply start.gg's values. Local edits are untouched unless start.gg now agrees with them.</summary>
+    /// <summary>Apply Start.GG's values. Local edits are untouched unless Start.GG now agrees with them.</summary>
     public void Merge(Remote r)
     {
         (Tag, Prefix, Name, Events, CheckedIn, Removed) = (r.Tag, r.Prefix, r.Name, r.Events, r.CheckedIn, false);

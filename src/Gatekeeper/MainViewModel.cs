@@ -55,7 +55,7 @@ public partial class MainViewModel : ObservableObject
     public bool LoggedIn => User != null;
     public bool IsAdmin => User?.IsAdmin == true;
     public bool SignedIn => State is { Account: not "" };
-    public string Account => SignedIn ? $"start.gg: signed in as {State!.Account}" : "start.gg: not signed in, so amounts owed aren't syncing";
+    public string Account => SignedIn ? $"Start.GG: signed in as {State!.Account}" : "Start.GG: not signed in, so amounts owed aren't syncing";
     public string[] Methods { get; } = ["Cash", "Card", "Venmo", "PayPal", "Zelle", "Other"];
     public string[] Filters { get; } = ["All", "Owing", "Not arrived", "Needs review"];
     public string WebUrl { get; } = $"Browser UI for other devices on this network: http://{Dns.GetHostName()}:5080";
@@ -140,12 +140,12 @@ public partial class MainViewModel : ObservableObject
     });
 
     /// <summary>
-    /// Opens start.gg's own login page in a native web view and watches its cookies; once start.gg confirms
+    /// Opens Start.GG's own login page in a native web view and watches its cookies; once Start.GG confirms
     /// they are a signed-in session they are stored and the window closes.
     /// </summary>
     [RelayCommand] void SignIn()
     {
-        var dialog = new NativeWebDialog { Title = "Sign in to start.gg", Source = new Uri("https://www.start.gg/login") };
+        var dialog = new NativeWebDialog { Title = "Sign in to Start.GG", Source = new Uri("https://www.start.gg/login") };
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         string last = ""; bool busy = false, clear = _signedOut;
         timer.Tick += async (_, _) =>
