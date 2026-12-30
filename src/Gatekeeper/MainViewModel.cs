@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -130,7 +129,7 @@ public partial class MainViewModel : ObservableObject
         var window = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).MainWindow!;
         if (await window.StorageProvider.SaveFilePickerAsync(new() { SuggestedFileName = name, DefaultExtension = "csv" }) is not { } file) return;
         await using var stream = await file.OpenWriteAsync();
-        await stream.WriteAsync(Encoding.UTF8.GetBytes(await _gate.Export(ids, report)));
+        await stream.WriteAsync(await _gate.Export(ids, report));
     }
 
     [RelayCommand] Task RemoveArchive(Row row) => Try(async () =>
@@ -213,6 +212,7 @@ public partial class MainViewModel : ObservableObject
         string last = ""; bool busy = false, clear = _signedOut;
         timer.Tick += async (_, _) =>
         {
+            Touch(); // signing in on Start.GG must not trip the idle sign-out
             if (busy || dialog.TryGetCookieManager() is not { } jar) return;
             busy = true;
             await Try(async () =>

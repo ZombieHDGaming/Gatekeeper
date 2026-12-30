@@ -114,7 +114,7 @@
     </section>
     <section class="col">
       <span class="label">Sign-in</span>
-      <label class="row">Sign out after <input id="timeout" class="money" inputmode="numeric" aria-label="Minutes" style="flex: none; width: 64px; text-align: right"> seconds without activity</label>
+      <label class="row">Sign out after <input id="timeout" class="money" inputmode="numeric" aria-label="Seconds" style="flex: none; width: 64px; text-align: right"> seconds without activity</label>
       <label class="row"><input id="lockAfter" type="checkbox"> Ask for the PIN again after every change</label>
       <div><button id="saveSecurity">Save</button></div>
     </section>
@@ -199,7 +199,7 @@ const el = (tag, props, ...kids) => { const e = Object.assign(document.createEle
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';
 const FILTERS = { 'All': () => true, 'Owing': p => p.owes, 'Not arrived': p => !p.isCheckedIn, 'Needs review': p => p.needsReview };
-let S, isAdmin, selId = null, filter = 'All', method = 'Cash', active = Date.now(), picked = new Set(), repIds = [];
+let S, isAdmin, selId = null, filter = 'All', method = 'Cash', active = Date.now(), ver = null, picked = new Set(), repIds = [];
 
 async function api(method, url, body) {
   const r = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -218,7 +218,7 @@ const seg = (id, names, current, pick) => $(id).replaceChildren(...names.map(n =
 
 // The sign-in screen: the PIN alone says who it is
 async function showLogin() {
-  $('login').hidden = false; $('app').hidden = true; S = null; $('lPin').value = '';
+  $('login').hidden = false; $('app').hidden = true; S = ver = null; $('lPin').value = '';
   const info = await api('GET', 'login');
   $('lTitle').textContent = info.setup ? 'Set up the desk' : 'Enter your PIN';
   $('lSetup').hidden = $('lName').hidden = !info.setup;
@@ -227,8 +227,9 @@ async function showLogin() {
 }
 
 async function load() {
-  const r = await api('GET', 'state');
-  ({ state: S, isAdmin } = r);
+  const r = await api('GET', 'state' + (ver == null ? '' : '?v=' + ver));
+  if (!r) return; // nothing changed since the last load
+  ({ state: S, isAdmin, version: ver } = r);
   $('login').hidden = true; $('app').hidden = false;
   $('logout').textContent = `Lock (${r.user})`;
   $('settingsBtn').hidden = !isAdmin;
@@ -386,7 +387,8 @@ $('saveNote').onclick = act(() => edit('PUT', 'note', { value: $('note').value }
 $('keep').onclick = act(() => edit('POST', 'keep'));
 $('useRemote').onclick = $('reset').onclick = act(() => edit('POST', 'reset'));
 
-load().catch(showLogin);
+// A page that was closed or reloaded asks for the PIN again
+api('POST', 'logout').then(showLogin);
 // Idle sign-out: clicks and key presses count as activity
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => active = Date.now(), true);
 setInterval(() => S && Date.now() - active > S.timeoutSeconds * 1000 && $('logout').onclick(), 1000);

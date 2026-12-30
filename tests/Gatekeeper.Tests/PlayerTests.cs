@@ -77,4 +77,13 @@ public class PlayerTests
         p.Merge(Remote(null)); // cookie expired
         Assert.Equal(20, p.Owed);
     }
+
+    [Fact]
+    public void Summary_totals_desk_payments_and_what_is_still_owed()
+    {
+        var paid = Synced(10); paid.Pay(10, "Cash", "", "a");
+        var part = Synced(25); part.Pay(5, "Card", "", "a"); part.SetCheckIn(true);
+        var s = Summary.Of(1, "T", null, [paid, part, Synced(null)]);
+        Assert.Equal((3, 1, 15m, 2, 20m, 1), (s.Players, s.CheckedIn, s.Collected, s.Payments, s.Outstanding, s.Owing));
+    }
 }

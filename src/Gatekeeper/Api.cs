@@ -1,6 +1,5 @@
 using System.Net;
 using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
@@ -55,13 +54,15 @@ public static class Api
                 await http.SignOutAsync();
             return result;
         });
-        api.MapGet("/state", async (Gate g, ClaimsPrincipal u) => new { user = u.Identity!.Name, isAdmin = u.IsInRole("admin"), state = await g.State() });
+        // v is the version the browser already has: nothing is sent back when it is still current
+        api.MapGet("/state", async (int? v, Gate g, ClaimsPrincipal u) => g.Version is var version && v == version ? Results.NoContent()
+            : Results.Ok(new { user = u.Identity!.Name, isAdmin = u.IsInRole("admin"), version, state = await g.State() }));
         api.MapPost("/sync", (Gate g) => g.Sync());
         // ids is a comma-separated list of tournaments (0 = the loaded one); none means all of them
         static int[]? Ids(string? ids) => string.IsNullOrEmpty(ids) ? null : ids.Split(',').Select(int.Parse).ToArray();
         api.MapGet("/report", (string? ids, Gate g) => g.Report(Ids(ids)));
         api.MapGet("/export", async (string? ids, bool report, Gate g) =>
-            Results.File(Encoding.UTF8.GetBytes(await g.Export(Ids(ids), report)), "text/csv", report ? "gatekeeper-report.csv" : "gatekeeper-players.csv"));
+            Results.File(await g.Export(Ids(ids), report), "text/csv", report ? "gatekeeper-report.csv" : "gatekeeper-players.csv"));
         api.MapPost("/players/{id}/pay", (long id, PayReq r, Gate g, ClaimsPrincipal u) => g.Edit(id, p =>
         {
             p.Pay(r.Amount, r.Method, r.Note ?? "", u.Identity!.Name!);

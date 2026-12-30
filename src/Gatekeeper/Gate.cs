@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,8 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
 
     /// <summary>Raised after any change, on whichever thread made it.</summary>
     public event Action? Changed;
+    /// <summary>Changes with every change, so a browser can skip re-downloading a state it already has.</summary>
+    public int Version { get; private set; } = Environment.TickCount;
 
     async Task<T> Run<T>(Func<Db, Task<T>> work)
     {
@@ -23,7 +26,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
         {
             await using var db = await dbs.CreateDbContextAsync();
             var result = await work(db);
-            if (await db.SaveChangesAsync() > 0) Changed?.Invoke();
+            if (await db.SaveChangesAsync() > 0) { Version++; Changed?.Invoke(); }
             return result;
         }
         finally { _lock.Release(); }
@@ -97,8 +100,8 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
         return new Report(all.Select(t => t.Summary).ToList(), By(x => x.Method), By(x => x.By));
     });
 
-    /// <summary>A spreadsheet (CSV) of the report, or of every player and their payments.</summary>
-    public async Task<string> Export(int[]? ids, bool report)
+    /// <summary>A spreadsheet (CSV, with the UTF-8 mark Excel needs) of the report, or of every player and their payments.</summary>
+    public async Task<byte[]> Export(int[]? ids, bool report)
     {
         IEnumerable<object?[]> rows;
         if (report)
@@ -115,7 +118,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
                 .Prepend(["Tournament", "Player", "Name", "Events", "Checked in", "Owes", "Paid at desk", "Payments", "Note"]);
         // Quoted, and a leading quote stops a spreadsheet running a gamer tag that starts with = + - @ as a formula
         static string Cell(object? v) => v is string s ? $"\"{(s.Length > 0 && "=+-@".Contains(s[0]) ? "'" : "")}{s.Replace("\"", "\"\"")}\"" : FormattableString.Invariant($"{v}");
-        return string.Join("\r\n", rows.Select(r => string.Join(",", r.Select(Cell))));
+        return [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(string.Join("\r\n", rows.Select(r => string.Join(",", r.Select(Cell)))))];
     }
 
     public Task RemoveArchive(int id) => Run(db => db.Archives.Where(a => a.Id == id).ExecuteDeleteAsync());
