@@ -68,10 +68,12 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
                     await db.Players.ExecuteDeleteAsync();
                 }
                 (c.TournamentId, c.Name, c.Slug, c.Date, c.LastSync, c.Error) = (t.Id, t.Name, t.Slug, t.Date, DateTimeOffset.UtcNow, t.Warning);
-                var players = await db.Players.ToDictionaryAsync(p => p.Id);
+                var players = await db.Players.Include(p => p.Payments).ToDictionaryAsync(p => p.Id);
                 foreach (var p in players.Values) p.Removed = true;
                 foreach (var r in t.Players)
                     (players.GetValueOrDefault(r.Id) ?? db.Add(new Player { Id = r.Id }).Entity).Merge(r);
+                // Gone from Start.GG: dropped, unless the desk recorded something for them
+                db.RemoveRange(players.Values.Where(p => p.Removed && p.Untouched));
                 return 0;
             });
         }
@@ -154,7 +156,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
     async Task<User?> Save(Db db, string name, string pin, bool isAdmin)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Enter a name");
-        if (pin.Length is < 4 or > 8 || !pin.All(char.IsAsciiDigit)) throw new ArgumentException("A PIN is 4 to 8 digits");
+        if (pin.Length is < 6 or > 8 || !pin.All(char.IsAsciiDigit)) throw new ArgumentException("A PIN is 6 to 8 digits");
         name = name.Trim();
         if ((await db.Users.ToListAsync()).Any(x => x.Name != name && Matches(x, pin))) throw new ArgumentException("Choose a different PIN");
         var u = await db.Users.FirstOrDefaultAsync(x => x.Name == name) ?? db.Add(new User { Name = name }).Entity;

@@ -14,7 +14,7 @@ dotnet run --project src/Gatekeeper -- --headless  # web UI only
 dotnet test
 ```
 
-The first launch asks for an admin name and a 4 to 8 digit PIN. After that, signing in is just
+The first launch asks for an admin name and a 6 to 8 digit PIN. After that, signing in is just
 entering your PIN, which identifies you, so every PIN is unique; five wrong PINs in a row lock sign-in from that
 device for a minute. Then, under **Settings**:
 
@@ -56,4 +56,5 @@ tick several to report on or export them together. Archived tournaments are read
 - Data is in the user's local app data folder under `Gatekeeper/` (`GATEKEEPER_DATA` overrides it);
   `GATEKEEPER_URL` overrides the listen address. The Start.GG token and session are stored there unencrypted.
 - The web UI is plain HTTP, meant for a trusted local network.
-- The database is created on first run without migrations: after changing `Data.cs`, delete it or add migrations.
+- The database is upgraded on start by EF migrations: after changing `Data.cs`, run
+  `dotnet ef migrations add <Name> --project src/Gatekeeper` (needs the `dotnet-ef` tool).

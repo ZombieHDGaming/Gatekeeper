@@ -5,7 +5,7 @@
       <TextBlock Classes="label" Text="GATEKEEPER" FontSize="12" Foreground="{StaticResource Ink}" />
       <StackPanel IsVisible="{Binding NeedsSetup}" Spacing="12">
         <TextBlock Text="Set up the desk" FontSize="26" FontWeight="SemiBold" />
-        <TextBlock Classes="muted" Text="Choose a name and a 4 to 8 digit PIN for the admin account." TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="Choose a name and a 6 to 8 digit PIN for the admin account." TextWrapping="Wrap" />
         <TextBox PlaceholderText="Your name" Text="{Binding SetupName}" />
       </StackPanel>
       <TextBlock Text="Enter your PIN" FontSize="26" FontWeight="SemiBold" IsVisible="{Binding !NeedsSetup}" />
@@ -89,7 +89,7 @@
                   <CheckBox DockPanel.Dock="Right" Content="Admin" IsChecked="{Binding NewAdmin}" Margin="12,0,0,0" />
                   <UniformGrid Rows="1">
                     <TextBox PlaceholderText="Name" Text="{Binding NewName}" Margin="0,0,8,0" />
-                    <TextBox PlaceholderText="PIN (4 to 8 digits)" PasswordChar="•" Text="{Binding NewPassword}" MaxLength="8" />
+                    <TextBox PlaceholderText="PIN (6 to 8 digits)" PasswordChar="•" Text="{Binding NewPassword}" MaxLength="8" />
                   </UniformGrid>
                 </DockPanel>
               </StackPanel>

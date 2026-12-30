@@ -65,13 +65,14 @@ public partial class MainViewModel : ObservableObject
     public bool SignedIn => State is { Account: not "" };
     public string Account => SignedIn ? $"Start.GG: signed in as {State!.Account}" : "Start.GG: not signed in, so amounts owed aren't syncing";
     public string[] Methods { get; } = ["Cash", "Card", "Venmo", "PayPal", "Zelle", "Other"];
-    public string[] Filters { get; } = ["All", "Owing", "Not arrived", "Needs review"];
+    public string[] Filters { get; } = ["All", "Owing", "Not arrived", "Needs review", "Removed"];
     public string WebUrl { get; } = $"Browser UI for other devices on this network: http://{Dns.GetHostName()}:5080";
 
     public List<Player> Players => (State?.Players ?? []).Where(p => Filter switch
         {
-            "Owing" => p.Owes,
-            "Not arrived" => !p.IsCheckedIn,
+            "Owing" => p.Owes && !p.Removed,
+            "Not arrived" => !p.IsCheckedIn && !p.Removed,
+            "Removed" => p.Removed,
             "Needs review" => p.NeedsReview,
             _ => true,
         } && (p.Tag + " " + p.Prefix + " " + p.Name).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
@@ -81,13 +82,13 @@ public partial class MainViewModel : ObservableObject
 
     public record Stat(string Label, string Value, string Sub, bool Owes = false, bool PaidUp = false);
 
-    public Stat[] Stats => State?.Players is not { } all ? [] :
+    public Stat[] Stats => State?.Players is not { } all ? [] : Summary.Of(0, "", null, all) is var s ?
     [
-        new("PLAYERS", all.Count.ToString(), "registered"),
-        new("CHECKED IN", all.Count(p => p.IsCheckedIn).ToString(), $"{all.Count(p => !p.IsCheckedIn)} still to arrive"),
-        new("OUTSTANDING", all.Sum(p => Math.Max(p.Owed, 0)).ToString("$0.00"), $"{all.Count(p => p.Owes)} players owe", Owes: all.Any(p => p.Owes)),
-        new("COLLECTED", all.Sum(p => p.Payments.Sum(x => x.Amount)).ToString("$0.00"), $"{all.Sum(p => p.Payments.Count)} payments", PaidUp: true),
-    ];
+        new("PLAYERS", s.Players.ToString(), "registered"),
+        new("CHECKED IN", s.CheckedIn.ToString(), $"{s.Players - s.CheckedIn} still to arrive"),
+        new("OUTSTANDING", s.Outstanding.ToString("$0.00"), $"{s.Owing} players owe", Owes: s.Owes),
+        new("COLLECTED", s.Collected.ToString("$0.00"), $"{s.Payments} payments", PaidUp: true),
+    ] : [];
 
     /// <summary>A tournament in the archive list, with its tick box.</summary>
     public partial class Row(Summary summary, bool canRemove) : ObservableObject

@@ -83,7 +83,7 @@
 <form id="login" class="col" hidden>
   <span class="label" style="color: var(--ink)">Gatekeeper</span>
   <h1 id="lTitle" style="margin: 0"></h1>
-  <span id="lSetup" class="muted">Choose a name and a 4 to 8 digit PIN for the admin account.</span>
+  <span id="lSetup" class="muted">Choose a name and a 6 to 8 digit PIN for the admin account.</span>
   <input id="lName" placeholder="Your name" aria-label="Name" autocomplete="username">
   <input id="lPin" class="money" placeholder="PIN" aria-label="PIN" type="password" inputmode="numeric" maxlength="8" autocomplete="off"
          style="font-size: 22px; text-align: center; letter-spacing: .3em">
@@ -126,7 +126,7 @@
       <span class="label">Team</span>
       <div id="users" class="col"></div>
       <div class="row">
-        <input id="uName" placeholder="Name" aria-label="New user name"><input id="uPass" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4 to 8 digits)" aria-label="New user PIN">
+        <input id="uName" placeholder="Name" aria-label="New user name"><input id="uPass" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (6 to 8 digits)" aria-label="New user PIN">
         <label class="row"><input id="uAdmin" type="checkbox"> Admin</label>
         <button id="addUser">Add or reset</button>
       </div>
@@ -198,7 +198,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';
-const FILTERS = { 'All': () => true, 'Owing': p => p.owes, 'Not arrived': p => !p.isCheckedIn, 'Needs review': p => p.needsReview };
+const FILTERS = { 'All': () => true, 'Owing': p => p.owes && !p.removed, 'Not arrived': p => !p.isCheckedIn && !p.removed, 'Needs review': p => p.needsReview, 'Removed': p => p.removed };
 let S, isAdmin, selId = null, filter = 'All', method = 'Cash', active = Date.now(), ver = null, picked = new Set(), repIds = [];
 
 async function api(method, url, body) {
@@ -289,13 +289,14 @@ async function showReport(list) {
 }
 
 function render() {
-  const all = S.players, q = $('search').value.trim().toLowerCase(), sum = f => all.reduce((t, p) => t + f(p), 0);
+  // Players removed on Start.GG stay listed, but only the money taken from them still counts
+  const all = S.players, live = all.filter(p => !p.removed), q = $('search').value.trim().toLowerCase(), sum = f => all.reduce((t, p) => t + f(p), 0);
   $('status').textContent = S.slug ? `${S.name}  ·  synced ${S.lastSync ? new Date(S.lastSync).toLocaleTimeString() : 'never'}` : 'No tournament imported';
   $('warn').hidden = !S.error; $('warn').textContent = S.error;
-  const owing = all.filter(p => p.owes).length, arrived = all.filter(p => p.isCheckedIn).length;
+  const owing = live.filter(p => p.owes).length, arrived = live.filter(p => p.isCheckedIn).length;
   stats('stats', [
-    ['Players', all.length, 'registered', ''], ['Checked in', arrived, `${all.length - arrived} still to arrive`, ''],
-    ['Outstanding', money(sum(p => Math.max(p.owed, 0))), `${owing} players owe`, owing ? 'owes' : ''],
+    ['Players', live.length, 'registered', ''], ['Checked in', arrived, `${live.length - arrived} still to arrive`, ''],
+    ['Outstanding', money(live.reduce((t, p) => t + Math.max(p.owed, 0), 0)), `${owing} players owe`, owing ? 'owes' : ''],
     ['Collected', money(sum(p => p.payments.reduce((a, x) => a + x.amount, 0))), `${sum(p => p.payments.length)} payments`, 'paid'],
   ]);
   seg('tabs', Object.keys(FILTERS), filter, n => filter = n);

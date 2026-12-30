@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Design;
 
 namespace Gatekeeper;
 
@@ -77,6 +78,8 @@ public class Player
     [NotMapped] public bool CheckInConflict => LocalCheckedIn != null && CheckedIn != CheckedInSeen;
     [NotMapped] public bool HasLocal => LocalOwed != null || LocalCheckedIn != null;
     [NotMapped] public bool Owes => Owed > 0;
+    /// <summary>Nothing was recorded at the desk, so nothing is lost if the player goes.</summary>
+    [NotMapped] public bool Untouched => !HasLocal && Note == "" && Payments.Count == 0;
     [NotMapped] public bool PaidUp => Owed <= 0 && (LocalOwed ?? Balance) != null;
     [NotMapped] public bool NeedsReview => OwedConflict || CheckInConflict;
     [NotMapped] public string CheckInText => IsCheckedIn ? "Checked in" : "Not arrived";
@@ -150,14 +153,25 @@ public record Summary(int Id, string Name, DateTimeOffset? Date, int Players, in
     public bool Current => Id == 0;
     public bool Owes => Outstanding > 0;
 
-    public static Summary Of(int id, string name, DateTimeOffset? date, List<Player> all) => new(id, name, date, all.Count, all.Count(p => p.IsCheckedIn),
-        all.Sum(p => p.Payments.Sum(x => x.Amount)), all.Sum(p => p.Payments.Count), all.Sum(p => Math.Max(p.Owed, 0)), all.Count(p => p.Owes),
-        // Paid-up players' entry fees that were not taken at the desk, so were paid on Start.GG
-        all.Where(p => p.PaidUp).Sum(p => Math.Max(p.Events.Sum(e => e.Fee) - p.Payments.Sum(x => x.Amount), 0)));
+    /// <summary>Players removed on Start.GG count for the money taken from them, and nothing else.</summary>
+    public static Summary Of(int id, string name, DateTimeOffset? date, List<Player> all)
+    {
+        var live = all.Where(p => !p.Removed).ToList();
+        return new(id, name, date, live.Count, live.Count(p => p.IsCheckedIn),
+            all.Sum(p => p.Payments.Sum(x => x.Amount)), all.Sum(p => p.Payments.Count), live.Sum(p => Math.Max(p.Owed, 0)), live.Count(p => p.Owes),
+            // Paid-up players' entry fees that were not taken at the desk, so were paid on Start.GG
+            live.Where(p => p.PaidUp).Sum(p => Math.Max(p.Events.Sum(e => e.Fee) - p.Payments.Sum(x => x.Amount), 0)));
+    }
 }
 
 public record Line(string Label, int Count, decimal Amount);
 public record Report(List<Summary> Tournaments, List<Line> Methods, List<Line> Staff);
+
+/// <summary>Lets "dotnet ef migrations add" build the model without starting the app.</summary>
+public class DbDesign : IDesignTimeDbContextFactory<Db>
+{
+    public Db CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<Db>().UseSqlite().Options);
+}
 
 public class Db(DbContextOptions<Db> options) : DbContext(options)
 {
