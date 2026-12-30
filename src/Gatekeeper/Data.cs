@@ -25,6 +25,8 @@ public class Config
     public long? TournamentId { get; set; }
     public string Name { get; set; } = "";
     public string Slug { get; set; } = "";
+    /// <summary>When the tournament starts, from Start.GG.</summary>
+    public DateTimeOffset? Date { get; set; }
     public DateTimeOffset? LastSync { get; set; }
     public string Error { get; set; } = "";
     /// <summary>Seconds without activity before a UI returns to the sign-in screen.</summary>
@@ -132,12 +134,38 @@ public class Player
     }
 }
 
+/// <summary>A tournament that another one replaced: a read-only copy of its players and their payments.</summary>
+public class Archive
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public DateTimeOffset? Date { get; set; }
+    /// <summary>The players, with payments, as JSON.</summary>
+    public string Players { get; set; } = "";
+}
+
+/// <summary>One tournament's totals. Id 0 is the tournament currently loaded, anything else an archived one.</summary>
+public record Summary(int Id, string Name, DateTimeOffset? Date, int Players, int CheckedIn, decimal Collected, int Payments, decimal Outstanding, int Owing, decimal PaidOnline)
+{
+    public bool Current => Id == 0;
+    public bool Owes => Outstanding > 0;
+
+    public static Summary Of(int id, string name, DateTimeOffset? date, List<Player> all) => new(id, name, date, all.Count, all.Count(p => p.IsCheckedIn),
+        all.Sum(p => p.Payments.Sum(x => x.Amount)), all.Sum(p => p.Payments.Count), all.Sum(p => Math.Max(p.Owed, 0)), all.Count(p => p.Owes),
+        // Paid-up players' entry fees that were not taken at the desk, so were paid on Start.GG
+        all.Where(p => p.PaidUp).Sum(p => Math.Max(p.Events.Sum(e => e.Fee) - p.Payments.Sum(x => x.Amount), 0)));
+}
+
+public record Line(string Label, int Count, decimal Amount);
+public record Report(List<Summary> Tournaments, List<Line> Methods, List<Line> Staff);
+
 public class Db(DbContextOptions<Db> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Config> Config => Set<Config>();
     public DbSet<Player> Players => Set<Player>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Archive> Archives => Set<Archive>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

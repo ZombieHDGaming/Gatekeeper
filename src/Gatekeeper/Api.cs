@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
@@ -56,6 +57,11 @@ public static class Api
         });
         api.MapGet("/state", async (Gate g, ClaimsPrincipal u) => new { user = u.Identity!.Name, isAdmin = u.IsInRole("admin"), state = await g.State() });
         api.MapPost("/sync", (Gate g) => g.Sync());
+        // ids is a comma-separated list of tournaments (0 = the loaded one); none means all of them
+        static int[]? Ids(string? ids) => string.IsNullOrEmpty(ids) ? null : ids.Split(',').Select(int.Parse).ToArray();
+        api.MapGet("/report", (string? ids, Gate g) => g.Report(Ids(ids)));
+        api.MapGet("/export", async (string? ids, bool report, Gate g) =>
+            Results.File(Encoding.UTF8.GetBytes(await g.Export(Ids(ids), report)), "text/csv", report ? "gatekeeper-report.csv" : "gatekeeper-players.csv"));
         api.MapPost("/players/{id}/pay", (long id, PayReq r, Gate g, ClaimsPrincipal u) => g.Edit(id, p =>
         {
             p.Pay(r.Amount, r.Method, r.Note ?? "", u.Identity!.Name!);
@@ -68,6 +74,7 @@ public static class Api
         api.MapPost("/players/{id}/keep", (long id, Gate g) => g.Edit(id, p => p.KeepLocal()));
 
         var admin = api.MapGroup("").RequireAuthorization(p => p.RequireRole("admin"));
+        admin.MapDelete("/archive/{id}", (int id, Gate g) => g.RemoveArchive(id));
         admin.MapPost("/import", (Val<string> v, Gate g) => g.Sync(v.Value));
         admin.MapDelete("/players/{id}/payments/{payment}", (long id, int payment, Gate g) => g.Edit(id, p => p.Void(payment)));
         admin.MapGet("/settings", async (Gate g) => { var c = await g.Settings(); return new { hasToken = c.Token != "", hasCookie = c.Cookie != "" }; });

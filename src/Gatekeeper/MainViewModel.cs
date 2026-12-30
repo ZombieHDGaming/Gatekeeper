@@ -1,5 +1,9 @@
 using System.Net;
+using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,7 +22,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _search = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Players))] string _filter = "All";
     [ObservableProperty] Player? _selected;
-    [ObservableProperty] bool _needsSetup, _showSettings, _newAdmin, _lockAfterChange;
+    [ObservableProperty] bool _needsSetup, _newAdmin, _lockAfterChange;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDesk))] bool _showSettings, _showArchive;
+    [ObservableProperty] List<Row> _archive = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReportStats), nameof(ReportTitle))] Report? _report;
+    int[] _reportIds = [];
+    int? _confirmRemove;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TimeoutText))] int _timeoutSeconds = 60;
     [ObservableProperty] string _setupName = "";
     [ObservableProperty] string _pin = "", _message = "";
@@ -46,7 +55,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Back to the sign-in screen.</summary>
     [RelayCommand] Task Lock() => Try(async () =>
     {
-        (User, State, ShowSettings, Token, Pin) = (null, null, false, "", "");
+        (User, State, ShowSettings, ShowArchive, Token, Pin) = (null, null, false, false, "", "");
         (NeedsSetup, TimeoutSeconds) = await _gate.LoginInfo();
     });
 
@@ -80,6 +89,60 @@ public partial class MainViewModel : ObservableObject
         new("OUTSTANDING", all.Sum(p => Math.Max(p.Owed, 0)).ToString("$0.00"), $"{all.Count(p => p.Owes)} players owe", Owes: all.Any(p => p.Owes)),
         new("COLLECTED", all.Sum(p => p.Payments.Sum(x => x.Amount)).ToString("$0.00"), $"{all.Sum(p => p.Payments.Count)} payments", PaidUp: true),
     ];
+
+    /// <summary>A tournament in the archive list, with its tick box.</summary>
+    public partial class Row(Summary summary, bool canRemove) : ObservableObject
+    {
+        public Summary Summary => summary;
+        public bool CanRemove => canRemove;
+        [ObservableProperty] bool _picked;
+    }
+
+    public bool ShowDesk => !ShowSettings && !ShowArchive;
+    public string ReportTitle => Report is not { Tournaments: { Count: > 0 } t } ? "" : t.Count == 1 ? t[0].Name : $"{t.Count} tournaments";
+    public Stat[] ReportStats => Report?.Tournaments is not { } t ? [] :
+    [
+        new("PLAYERS", t.Sum(x => x.Players).ToString(), $"{t.Sum(x => x.CheckedIn)} checked in"),
+        new("COLLECTED", t.Sum(x => x.Collected).ToString("$0.00"), $"{t.Sum(x => x.Payments)} payments", PaidUp: true),
+        new("OUTSTANDING", t.Sum(x => x.Outstanding).ToString("$0.00"), $"{t.Sum(x => x.Owing)} players owe", Owes: t.Any(x => x.Owes)),
+        new("PAID ON START.GG", t.Sum(x => x.PaidOnline).ToString("$0.00"), "entry fees not taken at the desk"),
+    ];
+
+    partial void OnShowSettingsChanged(bool value) { if (value) ShowArchive = false; }
+    partial void OnShowArchiveChanged(bool value)
+    {
+        if (!value) return;
+        (ShowSettings, Report) = (false, null);
+        _ = Try(async () => Archive = (await _gate.Report()).Tournaments.Select(s => new Row(s, IsAdmin && !s.Current)).ToList());
+    }
+
+    /// <summary>The row whose button was pressed, or every ticked row for the buttons above the list.</summary>
+    int[] Ids(Row? row) => row != null ? [row.Summary.Id]
+        : Archive.Where(r => r.Picked).Select(r => r.Summary.Id).ToArray() is { Length: > 0 } ids ? ids : throw new Exception("Tick at least one tournament first");
+
+    [RelayCommand] Task OpenReport(Row? row) => Try(async () => Report = await _gate.Report(_reportIds = Ids(row)));
+    [RelayCommand] void CloseReport() => Report = null;
+    [RelayCommand] Task Export(Row? row) => Try(() => SaveCsv("gatekeeper-players.csv", Ids(row), false));
+    [RelayCommand] Task ExportReport() => Try(() => SaveCsv("gatekeeper-report.csv", _reportIds, true));
+
+    async Task SaveCsv(string name, int[] ids, bool report)
+    {
+        var window = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).MainWindow!;
+        if (await window.StorageProvider.SaveFilePickerAsync(new() { SuggestedFileName = name, DefaultExtension = "csv" }) is not { } file) return;
+        await using var stream = await file.OpenWriteAsync();
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(await _gate.Export(ids, report)));
+    }
+
+    [RelayCommand] Task RemoveArchive(Row row) => Try(async () =>
+    {
+        if (_confirmRemove != row.Summary.Id)
+        {
+            _confirmRemove = row.Summary.Id;
+            throw new Exception($"Removing {row.Summary.Name} deletes its players and payments from this computer. Press Remove again to confirm.");
+        }
+        await _gate.RemoveArchive(row.Summary.Id);
+        Archive = Archive.Where(r => r != row).ToList();
+    });
 
     partial void OnSelectedChanged(Player? value)
     {
@@ -126,7 +189,7 @@ public partial class MainViewModel : ObservableObject
         if (State is { Slug: not "" } && !_confirmReplace)
         {
             _confirmReplace = true;
-            throw new Exception("A tournament is already loaded. Importing a different one backs up, then clears, its players and payments. Press Import again to confirm.");
+            throw new Exception("A tournament is already loaded. Importing a different one moves the current one to the archive. Press Import again to confirm.");
         }
         _confirmReplace = false;
         await _gate.Sync(Link);

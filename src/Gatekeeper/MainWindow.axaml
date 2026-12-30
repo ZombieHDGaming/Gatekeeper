@@ -29,6 +29,7 @@
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
             <Button Content="Sync" Command="{Binding SyncCommand}" />
+            <ToggleButton Content="Archive" IsChecked="{Binding ShowArchive}" />
             <ToggleButton Content="Settings" IsChecked="{Binding ShowSettings}" IsVisible="{Binding IsAdmin}" />
             <Button Content="{Binding User.Name, StringFormat='Lock ({0})'}" Command="{Binding LockCommand}" />
           </StackPanel>
@@ -114,7 +115,101 @@
           </StackPanel>
         </ScrollViewer>
 
-        <DockPanel IsVisible="{Binding !ShowSettings}">
+        <ScrollViewer IsVisible="{Binding ShowArchive}">
+          <Panel MaxWidth="1040" Margin="24">
+            <StackPanel IsVisible="{Binding Report, Converter={x:Static ObjectConverters.IsNull}}">
+              <DockPanel Margin="0,0,0,8">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                  <Button Classes="primary" Padding="12,7" Content="Report on selected" Command="{Binding OpenReportCommand}" />
+                  <Button Content="Export selected" Command="{Binding ExportCommand}" />
+                </StackPanel>
+                <TextBlock Text="Archive" FontSize="26" FontWeight="SemiBold" />
+              </DockPanel>
+              <TextBlock Classes="muted" Margin="0,0,0,20" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"
+                         Text="A tournament is archived with its players, balances and payment history when another one is imported. Archived tournaments are read-only." />
+              <StackPanel>
+                <Grid ColumnDefinitions="*,120,90,120,120,300" Margin="12,0,12,8"><TextBlock Grid.Column="0" Classes="label" Text="TOURNAMENT" /><TextBlock Grid.Column="1" Classes="label" Text="DATE" TextAlignment="Right" /><TextBlock Grid.Column="2" Classes="label" Text="PLAYERS" TextAlignment="Right" /><TextBlock Grid.Column="3" Classes="label" Text="COLLECTED" TextAlignment="Right" /><TextBlock Grid.Column="4" Classes="label" Text="OUTSTANDING" TextAlignment="Right" /><TextBlock Grid.Column="5" Classes="label" Text="" TextAlignment="Right" /></Grid>
+                <ItemsControl ItemsSource="{Binding Archive}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:MainViewModel+Row">
+                      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,11">
+                        <Grid ColumnDefinitions="*,120,90,120,120,300"><CheckBox IsChecked="{Binding Picked}" Content="{Binding Summary.Name}" FontWeight="SemiBold" /><TextBlock Grid.Column="1" Classes="muted" Text="{Binding Summary.Date, StringFormat='{}{0:MMM d, yyyy}'}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="2" Classes="money" Text="{Binding Summary.Players}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="3" Classes="money" Text="{Binding Summary.Collected, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" Classes.paid="True" /><TextBlock Grid.Column="4" Classes="money" Text="{Binding Summary.Outstanding, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" Classes.owes="{Binding Summary.Owes}" Classes.muted="{Binding !Summary.Owes}" /><StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                            <TextBlock Classes="muted" Text="Current" IsVisible="{Binding Summary.Current}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button Content="Report" CommandParameter="{Binding}" Command="{Binding $parent[Window].((g:MainViewModel)DataContext).OpenReportCommand}" />
+                            <Button Content="Export" CommandParameter="{Binding}" Command="{Binding $parent[Window].((g:MainViewModel)DataContext).ExportCommand}" />
+                            <Button Content="Remove" Foreground="{StaticResource Red}" IsVisible="{Binding CanRemove}" CommandParameter="{Binding}" Command="{Binding $parent[Window].((g:MainViewModel)DataContext).RemoveArchiveCommand}" />
+                          </StackPanel></Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <TextBlock Classes="muted" FontSize="12" Margin="0,16,0,0" TextWrapping="Wrap" Text="Export saves a spreadsheet (CSV) of players and payments. Remove deletes the archived copy from this computer." />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding Report, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                  <Button Content="Back to archive" Command="{Binding CloseReportCommand}" />
+                  <Button Content="Export report" Command="{Binding ExportReportCommand}" />
+                </StackPanel>
+                <TextBlock Text="Report" FontSize="26" FontWeight="SemiBold" />
+              </DockPanel>
+              <TextBlock Classes="muted" Text="{Binding ReportTitle}" Margin="0,4,0,20" />
+              <ItemsControl ItemsSource="{Binding ReportStats}" Margin="0,0,0,28">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="g:MainViewModel+Stat">
+                    <StackPanel>
+                      <TextBlock Classes="label" Text="{Binding Label}" />
+                      <TextBlock Classes="money" Classes.owes="{Binding Owes}" Classes.paid="{Binding PaidUp}" Text="{Binding Value}" FontSize="28" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" Text="{Binding Sub}" FontSize="12" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel>
+                <Grid ColumnDefinitions="*,110,110,130,130" Margin="12,0,12,8"><TextBlock Grid.Column="0" Classes="label" Text="BY TOURNAMENT" /><TextBlock Grid.Column="1" Classes="label" Text="PLAYERS" TextAlignment="Right" /><TextBlock Grid.Column="2" Classes="label" Text="CHECKED IN" TextAlignment="Right" /><TextBlock Grid.Column="3" Classes="label" Text="COLLECTED" TextAlignment="Right" /><TextBlock Grid.Column="4" Classes="label" Text="OUTSTANDING" TextAlignment="Right" /></Grid>
+                <ItemsControl ItemsSource="{Binding Report.Tournaments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:Summary">
+                      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,11">
+                        <Grid ColumnDefinitions="*,110,110,130,130"><TextBlock Text="{Binding Name}" /><TextBlock Grid.Column="1" Classes="money" Text="{Binding Players}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="2" Classes="money" Text="{Binding CheckedIn}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="3" Classes="money" Text="{Binding Collected, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" Classes.paid="True" /><TextBlock Grid.Column="4" Classes="money" Text="{Binding Outstanding, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" Classes.owes="{Binding Owes}" Classes.muted="{Binding !Owes}" /></Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <UniformGrid Rows="1" Margin="0,28,0,0">
+                <Panel Margin="0,0,16,0"><StackPanel>
+                <Grid ColumnDefinitions="*,90,110" Margin="12,0,12,8"><TextBlock Grid.Column="0" Classes="label" Text="BY PAYMENT METHOD" /><TextBlock Grid.Column="1" Classes="label" Text="PAYMENTS" TextAlignment="Right" /><TextBlock Grid.Column="2" Classes="label" Text="AMOUNT" TextAlignment="Right" /></Grid>
+                <ItemsControl ItemsSource="{Binding Report.Methods}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:Line">
+                      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,11">
+                        <Grid ColumnDefinitions="*,90,110"><TextBlock Text="{Binding Label}" /><TextBlock Grid.Column="1" Classes="money" Text="{Binding Count}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="2" Classes="money" Text="{Binding Amount, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" /></Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel></Panel>
+                <Panel Margin="16,0,0,0"><StackPanel>
+                <Grid ColumnDefinitions="*,90,110" Margin="12,0,12,8"><TextBlock Grid.Column="0" Classes="label" Text="TAKEN BY" /><TextBlock Grid.Column="1" Classes="label" Text="PAYMENTS" TextAlignment="Right" /><TextBlock Grid.Column="2" Classes="label" Text="AMOUNT" TextAlignment="Right" /></Grid>
+                <ItemsControl ItemsSource="{Binding Report.Staff}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:Line">
+                      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,11">
+                        <Grid ColumnDefinitions="*,90,110"><TextBlock Text="{Binding Label}" /><TextBlock Grid.Column="1" Classes="money" Text="{Binding Count}" TextAlignment="Right" VerticalAlignment="Center" /><TextBlock Grid.Column="2" Classes="money" Text="{Binding Amount, StringFormat='{}{0:$0.00}'}" TextAlignment="Right" VerticalAlignment="Center" /></Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel></Panel>
+              </UniformGrid>
+            </StackPanel>
+          </Panel>
+        </ScrollViewer>
+
+        <DockPanel IsVisible="{Binding ShowDesk}">
           <Border DockPanel.Dock="Right" Width="380" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0"
                   IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
             <ScrollViewer>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -44,7 +45,7 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
 
     /// <summary>
     /// Pulls from Start.GG. With a link, imports that tournament: a different one from the current replaces it,
-    /// after the database is copied to a backup file next to it. Errors are stored for display and rethrown.
+    /// after the current one is moved to the archive. Errors are stored for display and rethrown.
     /// </summary>
     public async Task Sync(string? link = null)
     {
@@ -59,12 +60,11 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
                 if (c.TournamentId != null && c.TournamentId != t.Id)
                 {
                     if (link == null) return 0; // a timed sync that raced with an import of another tournament
-                    var backup = Path.ChangeExtension(db.Database.GetDbConnection().DataSource, $"{c.Slug.Split('/')[^1]}-{DateTime.Now:yyyyMMdd-HHmmss}.db");
-                    await db.Database.ExecuteSqlAsync($"VACUUM INTO {backup}");
+                    db.Add(new Archive { Name = c.Name, Date = c.Date, Players = JsonSerializer.Serialize(await db.Players.Include(p => p.Payments).ToListAsync()) });
                     await db.Payments.ExecuteDeleteAsync();
                     await db.Players.ExecuteDeleteAsync();
                 }
-                (c.TournamentId, c.Name, c.Slug, c.LastSync, c.Error) = (t.Id, t.Name, t.Slug, DateTimeOffset.UtcNow, t.Warning);
+                (c.TournamentId, c.Name, c.Slug, c.Date, c.LastSync, c.Error) = (t.Id, t.Name, t.Slug, t.Date, DateTimeOffset.UtcNow, t.Warning);
                 var players = await db.Players.ToDictionaryAsync(p => p.Id);
                 foreach (var p in players.Values) p.Removed = true;
                 foreach (var r in t.Players)
@@ -78,6 +78,47 @@ public class Gate(IDbContextFactory<Db> dbs, StartGg gg)
             throw;
         }
     }
+
+    /// <summary>The loaded tournament (id 0) and the archived ones, newest first; only those in ids, when given.</summary>
+    static async Task<List<(Summary Summary, List<Player> Players)>> Tournaments(Db db, int[]? ids)
+    {
+        var c = await Cfg(db);
+        var all = (await db.Archives.OrderByDescending(a => a.Id).ToListAsync()).Select(a => (a.Id, a.Name, a.Date, Players: JsonSerializer.Deserialize<List<Player>>(a.Players)!));
+        if (c.Slug != "") all = all.Prepend((0, c.Name, c.Date, await db.Players.Include(p => p.Payments).ToListAsync()));
+        return all.Where(t => ids?.Contains(t.Id) != false).Select(t => (Summary.Of(t.Id, t.Name, t.Date, t.Players), t.Players)).ToList();
+    }
+
+    /// <summary>Totals per tournament, and its payments by method and by who took them. No ids means every tournament.</summary>
+    public Task<Report> Report(int[]? ids = null) => Run(async db =>
+    {
+        var all = await Tournaments(db, ids);
+        var payments = all.SelectMany(t => t.Players).SelectMany(p => p.Payments).ToList();
+        List<Line> By(Func<Payment, string> key) => payments.GroupBy(key).Select(x => new Line(x.Key, x.Count(), x.Sum(y => y.Amount))).OrderByDescending(l => l.Amount).ToList();
+        return new Report(all.Select(t => t.Summary).ToList(), By(x => x.Method), By(x => x.By));
+    });
+
+    /// <summary>A spreadsheet (CSV) of the report, or of every player and their payments.</summary>
+    public async Task<string> Export(int[]? ids, bool report)
+    {
+        IEnumerable<object?[]> rows;
+        if (report)
+        {
+            var r = await Report(ids);
+            rows = r.Tournaments.Select(t => new object?[] { "Tournament", t.Name, t.Date?.ToString("yyyy-MM-dd"), t.Players, t.CheckedIn, t.Payments, t.Collected, t.Outstanding, t.PaidOnline })
+                .Concat(r.Methods.Select(l => new object?[] { "Payment method", l.Label, null, null, null, l.Count, l.Amount }))
+                .Concat(r.Staff.Select(l => new object?[] { "Taken by", l.Label, null, null, null, l.Count, l.Amount }))
+                .Prepend(["Section", "Name", "Date", "Players", "Checked in", "Payments", "Collected", "Outstanding", "Paid on Start.GG"]);
+        }
+        else
+            rows = (await Run(db => Tournaments(db, ids))).SelectMany(t => t.Players.OrderBy(p => p.Tag.ToLower()).Select(p => new object?[] { t.Summary.Name, p.Display, p.Name, p.EventsText,
+                    p.IsCheckedIn ? "Yes" : "No", Math.Max(p.Owed, 0), p.Payments.Sum(x => x.Amount), string.Join("; ", p.Payments.Select(x => x.Text)), p.Note }))
+                .Prepend(["Tournament", "Player", "Name", "Events", "Checked in", "Owes", "Paid at desk", "Payments", "Note"]);
+        // Quoted, and a leading quote stops a spreadsheet running a gamer tag that starts with = + - @ as a formula
+        static string Cell(object? v) => v is string s ? $"\"{(s.Length > 0 && "=+-@".Contains(s[0]) ? "'" : "")}{s.Replace("\"", "\"\"")}\"" : FormattableString.Invariant($"{v}");
+        return string.Join("\r\n", rows.Select(r => string.Join(",", r.Select(Cell))));
+    }
+
+    public Task RemoveArchive(int id) => Run(db => db.Archives.Where(a => a.Id == id).ExecuteDeleteAsync());
 
     readonly Dictionary<string, (int Count, DateTime Until)> _failures = [];
 

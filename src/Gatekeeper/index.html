@@ -43,13 +43,20 @@
   #app { min-height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); }
   #warn { padding: 8px 24px 0; }
-  #settings { width: 100%; max-width: 728px; padding: 24px; margin: 0 auto; }
+  #settings, #archive { width: 100%; max-width: 728px; padding: 24px; margin: 0 auto; }
+  #archive { max-width: 1088px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; font-weight: 400; }
+  th { padding-top: 0; padding-bottom: 8px; }
+  .num { text-align: right; font-family: var(--mono); }
+  th.num { font-family: inherit; }
   #settings section { border-top: 1px solid var(--line); padding: 20px 0; }
   #desk { flex: 1; display: flex; flex-wrap: wrap; }
   main { flex: 999 1 560px; min-width: 0; padding: 20px 24px; }
-  #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px; }
-  #stats b { display: block; font: 600 28px var(--mono); }
-  #stats small { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .stats b { display: block; font: 600 28px var(--mono); }
+  .stats small { color: var(--muted); }
   #tabs { grid-auto-flow: column; }
   .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 100px 110px 120px; gap: 0 24px; padding: 11px 16px; align-items: center; }
   .cols > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -91,6 +98,7 @@
     <span class="label" style="color: var(--ink)">Gatekeeper</span>
     <span id="status" class="muted grow"></span>
     <button id="sync">Sync</button>
+    <button id="archiveBtn">Archive</button>
     <button id="settingsBtn" hidden>Settings</button>
     <button id="logout">Lock</button>
   </header>
@@ -125,9 +133,25 @@
     </section>
   </div>
 
+  <div id="archive" hidden>
+    <div id="aList">
+      <div class="row" style="flex-wrap: wrap; margin-bottom: 8px"><h1 class="grow" style="margin: 0">Archive</h1><button id="reportSel" class="primary" style="padding: 7px 12px">Report on selected</button><button id="exportSel">Export selected</button></div>
+      <p class="muted" style="margin: 0 0 20px; max-width: 620px">A tournament is archived with its players, balances and payment history when another one is imported. Archived tournaments are read-only.</p>
+      <div id="aRows" class="scroll"></div>
+      <p class="muted" style="font-size: 12px">Export saves a spreadsheet (CSV) of players and payments. Remove deletes the archived copy from this computer.</p>
+    </div>
+    <div id="rep" hidden>
+      <div class="row" style="flex-wrap: wrap"><h1 class="grow" style="margin: 0">Report</h1><button id="repBack">Back to archive</button><button id="repExport">Export report</button></div>
+      <p id="repTitle" class="muted" style="margin: 4px 0 20px"></p>
+      <div id="repStats" class="stats"></div>
+      <div id="repTournaments" class="scroll" style="margin-bottom: 28px"></div>
+      <div class="row" style="flex-wrap: wrap; gap: 28px 32px; align-items: start"><div id="repMethods" class="grow" style="flex-basis: 300px"></div><div id="repStaff" class="grow" style="flex-basis: 300px"></div></div>
+    </div>
+  </div>
+
   <div id="desk">
     <main>
-      <div id="stats"></div>
+      <div id="stats" class="stats"></div>
       <div class="row tools" style="margin-bottom: 12px">
         <input id="search" class="grow" placeholder="Search by tag or name" aria-label="Search players" type="search">
         <div id="tabs" class="seg"></div>
@@ -175,7 +199,7 @@ const el = (tag, props, ...kids) => { const e = Object.assign(document.createEle
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const tone = p => p.owes ? ' owes' : p.paidUp ? ' paid' : '';
 const FILTERS = { 'All': () => true, 'Owing': p => p.owes, 'Not arrived': p => !p.isCheckedIn, 'Needs review': p => p.needsReview };
-let S, isAdmin, selId = null, filter = 'All', method = 'Cash', active = Date.now();
+let S, isAdmin, selId = null, filter = 'All', method = 'Cash', active = Date.now(), picked = new Set(), repIds = [];
 
 async function api(method, url, body) {
   const r = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -222,16 +246,57 @@ async function loadAdmin(opening) {
     el('span', { className: 'muted' }, u.isAdmin ? 'Admin' : ''), el('button', { onclick: act(() => confirm(`Remove ${u.name}?`) && api('DELETE', 'users/' + u.id)) }, 'Remove'))));
 }
 
+const stats = (id, items) => $(id).replaceChildren(...items.map(([label, value, sub, cls]) =>
+  el('div', {}, el('span', { className: 'label' }, label), el('b', { className: cls }, String(value)), el('small', {}, sub))));
+// A table from header names and rows of cells (text or nodes); every column after the first is right-aligned
+const table = (id, heads, rows) => $(id).replaceChildren(el('table', {},
+  el('thead', {}, el('tr', {}, ...heads.map((t, i) => el('th', { className: 'label' + (i ? ' num' : '') }, t)))),
+  el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map((c, i) => el('td', { className: i ? 'num' : '' }, c)))))));
+const cash = (n, cls) => el('span', { className: cls }, money(n));
+const owing = t => cash(t.outstanding, t.owes ? 'owes' : 'muted');
+const total = (list, f) => list.reduce((a, t) => a + f(t), 0);
+// The row's own tournament, or every ticked one for the buttons above the list
+const ids = t => { if (t) return [t.id]; if (!picked.size) throw new Error('Tick at least one tournament first'); return [...picked]; };
+const download = (list, report) => location.href = `/api/export?ids=${list}&report=${report}`;
+
+async function loadArchive() {
+  $('rep').hidden = true; $('aList').hidden = false;
+  const all = (await api('GET', 'report')).tournaments;
+  picked = new Set(all.filter(t => picked.has(t.id)).map(t => t.id));
+  table('aRows', ['Tournament', 'Date', 'Players', 'Collected', 'Outstanding', ''], all.map(t => [
+    el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: picked.has(t.id), onchange: e => e.target.checked ? picked.add(t.id) : picked.delete(t.id) }), el('b', {}, t.name)),
+    el('span', { className: 'muted', style: 'font-family: system-ui' }, t.date ? new Date(t.date).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''),
+    String(t.players), cash(t.collected, 'paid'), owing(t),
+    el('span', { className: 'row', style: 'justify-content: end; font-family: system-ui' }, ...(t.current ? [el('span', { className: 'muted' }, 'Current')] : []),
+      el('button', { onclick: act(() => showReport(ids(t))) }, 'Report'), el('button', { onclick: () => download(ids(t), false) }, 'Export'),
+      ...(isAdmin && !t.current ? [el('button', { className: 'owes', onclick: act(async () => {
+        if (confirm(`Remove ${t.name}? This deletes its players and payments from this computer.`)) { await api('DELETE', 'archive/' + t.id); await loadArchive(); }
+      }) }, 'Remove')] : []))]));
+}
+
+async function showReport(list) {
+  const r = await api('GET', 'report?ids=' + (repIds = list)), t = r.tournaments;
+  $('aList').hidden = true; $('rep').hidden = false;
+  $('repTitle').textContent = t.length === 1 ? t[0].name : t.length + ' tournaments';
+  stats('repStats', [
+    ['Players', total(t, x => x.players), `${total(t, x => x.checkedIn)} checked in`, ''], ['Collected', money(total(t, x => x.collected)), `${total(t, x => x.payments)} payments`, 'paid'],
+    ['Outstanding', money(total(t, x => x.outstanding)), `${total(t, x => x.owing)} players owe`, t.some(x => x.owes) ? 'owes' : ''],
+    ['Paid on Start.GG', money(total(t, x => x.paidOnline)), 'entry fees not taken at the desk', '']]);
+  table('repTournaments', ['By tournament', 'Players', 'Checked in', 'Collected', 'Outstanding'], t.map(x => [x.name, String(x.players), String(x.checkedIn), cash(x.collected, 'paid'), owing(x)]));
+  const lines = (id, head, list) => table(id, [head, 'Payments', 'Amount'], list.map(l => [l.label, String(l.count), money(l.amount)]));
+  lines('repMethods', 'By payment method', r.methods); lines('repStaff', 'Taken by', r.staff);
+}
+
 function render() {
   const all = S.players, q = $('search').value.trim().toLowerCase(), sum = f => all.reduce((t, p) => t + f(p), 0);
   $('status').textContent = S.slug ? `${S.name}  ·  synced ${S.lastSync ? new Date(S.lastSync).toLocaleTimeString() : 'never'}` : 'No tournament imported';
   $('warn').hidden = !S.error; $('warn').textContent = S.error;
   const owing = all.filter(p => p.owes).length, arrived = all.filter(p => p.isCheckedIn).length;
-  $('stats').replaceChildren(...[
+  stats('stats', [
     ['Players', all.length, 'registered', ''], ['Checked in', arrived, `${all.length - arrived} still to arrive`, ''],
     ['Outstanding', money(sum(p => Math.max(p.owed, 0))), `${owing} players owe`, owing ? 'owes' : ''],
     ['Collected', money(sum(p => p.payments.reduce((a, x) => a + x.amount, 0))), `${sum(p => p.payments.length)} payments`, 'paid'],
-  ].map(([label, value, sub, cls]) => el('div', {}, el('span', { className: 'label' }, label), el('b', { className: cls }, String(value)), el('small', {}, sub))));
+  ]);
   seg('tabs', Object.keys(FILTERS), filter, n => filter = n);
   seg('methods', ['Cash', 'Card', 'Venmo', 'PayPal', 'Zelle', 'Other'], method, n => method = n);
   $('list').replaceChildren(...all
@@ -287,9 +352,21 @@ $('login').onsubmit = async e => {
 $('logout').onclick = () => api('POST', 'logout').then(showLogin);
 $('search').oninput = render;
 $('close').onclick = () => select(null);
-$('settingsBtn').onclick = () => { $('desk').hidden = !($('settings').hidden = !$('settings').hidden); if ($('desk').hidden) loadAdmin(true); };
+// The header buttons switch between the desk and one other page; pressing the open page's button returns to the desk
+const page = (id, open) => act(() => {
+  const show = $(id).hidden;
+  $('settings').hidden = $('archive').hidden = true;
+  $(id).hidden = !show; $('desk').hidden = show;
+  return show && open();
+});
+$('settingsBtn').onclick = page('settings', () => loadAdmin(true));
+$('archiveBtn').onclick = page('archive', loadArchive);
+$('reportSel').onclick = act(() => showReport(ids()));
+$('exportSel').onclick = act(() => download(ids(), false));
+$('repBack').onclick = act(loadArchive);
+$('repExport').onclick = () => download(repIds, true);
 $('sync').onclick = act(() => api('POST', 'sync'));
-$('import').onclick = act(() => (!S.slug || confirm('Importing a different tournament backs up, then clears, the current players and payments. Continue?'))
+$('import').onclick = act(() => (!S.slug || confirm('Importing a different tournament moves the current one to the archive. Continue?'))
   && api('POST', 'import', { value: $('link').value }));
 $('saveSettings').onclick = act(async () => {
   await saveSettings();

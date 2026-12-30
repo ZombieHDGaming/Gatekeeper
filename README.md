@@ -27,7 +27,7 @@ device for a minute. Then, under **Settings**:
    Optionally also save a **developer API token** (Start.GG > Developer Settings); names, events and check-in then
    come from the public API. With neither, players, events and entry fees still import, but amounts owed don't.
 2. Paste a tournament link, slug or short link (`Start.GG/xyz`) and **Import**. One tournament is tracked at a time;
-   importing another first copies the database to `gatekeeper.<slug>-<timestamp>.db`.
+   importing another moves the current one to the **Archive**.
 
 Admins can also add staff accounts there, set how long a UI may sit idle before it returns to the sign-in screen
 (60 seconds by default), and turn on asking for the PIN again after every change. Staff can record payments, check-ins and notes; only admins import,
@@ -37,13 +37,19 @@ void payments, and manage users and credentials.
 
 Start.GG's balance and check-in are stored separately from local values, and a sync only writes the former.
 
-- Recording a payment, or overriding the amount owed or check-in, sets a local value (✎) that is shown from then on.
-- If Start.GG later changes that value, the row is flagged (⚠) with what Start.GG now says; choose to keep the local
+- Recording a payment, or overriding the amount owed or check-in, sets a local value that is shown from then on.
+- If Start.GG later changes that value, the row is flagged **NEEDS REVIEW** with what Start.GG now says; choose to keep the local
   value or discard it.
 - Once Start.GG agrees with a local value, the local value is dropped and the player follows Start.GG again.
 - Payments are a ledger (amount, method, note, who, when) and are never changed by a sync.
 
 Nothing is written back to Start.GG.
+
+## Archive and reports
+
+**Archive** lists the loaded tournament and every archived one, with players, collected and outstanding. Each can be
+opened as a **Report** (totals, payments by method and by who took them) or exported as a CSV of players and payments;
+tick several to report on or export them together. Archived tournaments are read-only; only admins can remove one.
 
 ## Notes
 

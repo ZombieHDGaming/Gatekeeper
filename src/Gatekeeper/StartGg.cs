@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Gatekeeper;
 
 public record Remote(long Id, string Tag, string Prefix, string Name, bool CheckedIn, decimal? Balance, List<PlayerEvent> Events);
-public record RemoteTournament(long Id, string Name, string Slug, List<Remote> Players, string Warning);
+public record RemoteTournament(long Id, string Name, string Slug, DateTimeOffset? Date, List<Remote> Players, string Warning);
 
 /// <summary>
 /// Reads a tournament's participants. Names, events and check-in come from the public API when a developer
@@ -25,7 +25,7 @@ public class StartGg(HttpClient http)
     record Data(Tournament? Tournament, Me? CurrentUser);
     record Me(string? Name, Tagged? Player);
     record Tagged(string? GamerTag);
-    record Tournament(long Id, string Name, string Slug, Participants? Participants);
+    record Tournament(long Id, string Name, string Slug, long? StartAt, Participants? Participants);
     record Participants(PageInfo PageInfo, List<Node>? Nodes);
     record PageInfo(int TotalPages);
     record Node(long Id, string? GamerTag, string? Prefix, bool? CheckedIn, decimal? Balance, Named? User, List<Event>? Events, List<Info>? EventsInfo);
@@ -59,7 +59,7 @@ public class StartGg(HttpClient http)
         }
         catch (Exception e) { warning = "Fees and balances not updated: " + e.Message; }
 
-        return new(t.Id, t.Name, t.Slug, t.Participants!.Nodes!.Select(n =>
+        return new(t.Id, t.Name, t.Slug, t.StartAt is { } at ? DateTimeOffset.FromUnixTimeSeconds(at) : null, t.Participants!.Nodes!.Select(n =>
         {
             var m = money.GetValueOrDefault(n.Id);
             var fees = (m?.Events ?? []).ToDictionary(e => e.Id, e => e.EntryFee ?? 0);
@@ -72,7 +72,7 @@ public class StartGg(HttpClient http)
     /// <summary>Every page of the tournament's participants, merged into the first page's response.</summary>
     async Task<Tournament> All(string url, string slug, string fields, int perPage, string header, string auth)
     {
-        var query = $"query($slug:String,$page:Int){{tournament(slug:$slug){{id name slug participants(isAdmin:true,query:{{page:$page,perPage:{perPage}}}){{pageInfo{{totalPages}} nodes{{{fields}}}}}}}}}";
+        var query = $"query($slug:String,$page:Int){{tournament(slug:$slug){{id name slug startAt participants(isAdmin:true,query:{{page:$page,perPage:{perPage}}}){{pageInfo{{totalPages}} nodes{{{fields}}}}}}}}}";
         Tournament? all = null;
         for (var page = 1; all == null || page <= all.Participants!.PageInfo.TotalPages; page++)
         {
