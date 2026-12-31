@@ -17,7 +17,7 @@ jobs:
         # No version means nothing to build; a manual run always builds
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -n "$(git log -1 --since='24 hours ago' --format=%h)" ]; then
-            echo "version=0.0.0-nightly.$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+            echo "version=0.0.1-nightly.$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
           fi
 
   package:

@@ -10,4 +10,4 @@ jobs:
   build:
     uses: ./.github/workflows/package.yml
     with:
-      version: 0.0.0-ci.${{ github.run_number }}
+      version: 0.0.1-ci.${{ github.run_number }}
