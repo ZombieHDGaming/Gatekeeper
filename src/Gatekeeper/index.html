@@ -97,6 +97,7 @@
   <header>
     <span class="label" style="color: var(--ink)">Gatekeeper</span>
     <span id="status" class="muted grow"></span>
+    <input id="link" placeholder="Start.GG tournament link or short link" aria-label="Tournament link" style="width: 280px" hidden><button id="import" hidden>Import</button>
     <button id="sync">Sync</button>
     <button id="archiveBtn">Archive</button>
     <button id="settingsBtn" hidden>Settings</button>
@@ -117,10 +118,6 @@
       <label class="row">Sign out after <input id="timeout" class="money" inputmode="numeric" aria-label="Seconds" style="flex: none; width: 64px; text-align: right"> seconds without activity</label>
       <label class="row"><input id="lockAfter" type="checkbox"> Ask for the PIN again after every change</label>
       <div><button id="saveSecurity">Save</button></div>
-    </section>
-    <section class="col">
-      <span class="label">Tournament</span>
-      <div class="row"><input id="link" placeholder="Start.GG tournament link or short link" aria-label="Tournament link"><button id="import">Import</button></div>
     </section>
     <section class="col">
       <span class="label">Team</span>
@@ -232,7 +229,7 @@ async function load() {
   ({ state: S, isAdmin, version: ver } = r);
   $('login').hidden = true; $('app').hidden = false;
   $('logout').textContent = `Lock (${r.user})`;
-  $('settingsBtn').hidden = !isAdmin;
+  $('settingsBtn').hidden = $('link').hidden = $('import').hidden = !isAdmin;
   if (isAdmin && !$('settings').hidden) loadAdmin();
   render();
 }

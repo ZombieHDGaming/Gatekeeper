@@ -215,6 +215,7 @@ public partial class MainViewModel : ObservableObject
         }
         _confirmReplace = false;
         await _gate.Sync(Link);
+        Link = "";
     });
 
     [RelayCommand] Task SaveSettings() => Try(async () =>
@@ -233,13 +234,23 @@ public partial class MainViewModel : ObservableObject
         var dialog = new NativeWebDialog { Title = "Sign in to Start.GG", Source = new Uri("https://www.start.gg/login") };
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         string last = ""; bool busy = false, clear = _signedOut;
+        // The dialog starts the system web view from an async void, so a failure there (no WebView2 or WebKitGTK,
+        // say) can't be caught around Show(): unhandled, it would take the whole app down
+        DispatcherUnhandledExceptionEventHandler? failed = null;
+        void Stop() { timer.Stop(); Dispatcher.UIThread.UnhandledException -= failed; }
+        Dispatcher.UIThread.UnhandledException += failed = (_, e) =>
+        {
+            Stop();
+            (Message, e.Handled) = ("The Start.GG sign-in window couldn't open: " + e.Exception.Message.Split('\n')[0].Split(". ")[0], true);
+        };
         timer.Tick += async (_, _) =>
         {
             Touch(); // signing in on Start.GG must not trip the idle sign-out
-            if (busy || dialog.TryGetCookieManager() is not { } jar) return;
+            if (busy) return;
             busy = true;
             await Try(async () =>
             {
+                if (dialog.TryGetCookieManager() is not { } jar) return;
                 var cookies = (await jar.GetCookiesAsync()).Where(c => c.Domain.EndsWith("start.gg")).ToList();
                 if (clear) { cookies.ForEach(jar.DeleteCookie); clear = _signedOut = false; dialog.Refresh(); return; }
                 var header = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
@@ -249,7 +260,7 @@ public partial class MainViewModel : ObservableObject
             });
             busy = false;
         };
-        dialog.Closing += (_, _) => timer.Stop();
+        dialog.Closing += (_, _) => Stop();
         timer.Start();
         dialog.Show();
     }
