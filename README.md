@@ -16,9 +16,9 @@ dotnet test
 
 The first launch asks for an admin name and a 6 to 8 digit PIN. After that, signing in is just
 entering your PIN, which identifies you, so every PIN is unique; five wrong PINs in a row lock sign-in from that
-device for a minute. Then, under **Settings**:
+device for a minute. Then:
 
-1. Press **Sign in to Start.GG** and log in as a tournament admin in the window that opens. Balances and per-event
+1. Under **Settings**, press **Sign in to Start.GG** and log in as a tournament admin in the window that opens. Balances and per-event
    paid flags only exist on Start.GG's internal site API and are admin-only; Gatekeeper reads the session from that
    window once Start.GG confirms it is signed in, then closes it. When the session expires the status line says
    balances have stopped coming through: sign in again. The window uses the system web view (WebView2 on Windows,
@@ -26,10 +26,10 @@ device for a minute. Then, under **Settings**:
 
    Optionally also save a **developer API token** (Start.GG > Developer Settings); names, events and check-in then
    come from the public API. With neither, players, events and entry fees still import, but amounts owed don't.
-2. Paste a tournament link, slug or short link (`Start.GG/xyz`) and **Import**. One tournament is tracked at a time;
+2. Paste a tournament link, slug or short link (`Start.GG/xyz`) in the header and **Import**. One tournament is tracked at a time;
    importing another moves the current one to the **Archive**.
 
-Admins can also add staff accounts there, set how long a UI may sit idle before it returns to the sign-in screen
+Admins can also add staff accounts in Settings, set how long a UI may sit idle before it returns to the sign-in screen
 (60 seconds by default), and turn on asking for the PIN again after every change. Staff can record payments, check-ins and notes; only admins import,
 void payments, and manage users and credentials.
 
